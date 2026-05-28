@@ -482,6 +482,58 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   font-size: 10px; margin-bottom: 4px; min-height: 14px;
 }
 
+/* ════ Backtest Panel (v3.0) ════════════════════════════════════ */
+.bt-controls {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;
+  padding: 4px 0 6px;
+}
+.bt-ctrl-group {
+  display: flex; flex-direction: column; gap: 3px;
+}
+.bt-ctrl-group label {
+  font-size: 10px; color: var(--sub);
+}
+.bt-ctrl-group input,
+.bt-ctrl-group select {
+  padding: 4px 7px; border-radius: 5px; font-size: 11px;
+  background: var(--card); border: 1px solid var(--border);
+  color: var(--text); outline: none;
+}
+.bt-ctrl-group input  { width: 60px; }
+.bt-ctrl-group select { width: 155px; }
+.bt-ctrl-group input:focus,
+.bt-ctrl-group select:focus { border-color: var(--blue); }
+
+.btn-bt-run {
+  padding: 6px 16px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  background: #1a2d1a; border: 1px solid var(--green); color: var(--green);
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-bt-run:hover    { background: #243824; }
+.btn-bt-run:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-bt-clear {
+  padding: 5px 12px; border-radius: 6px; font-size: 11px;
+  background: var(--card); border: 1px solid var(--border); color: var(--sub);
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-bt-clear:hover { color: var(--text); background: #2d333b; }
+
+#bt-equity-wrap {
+  border: 1px solid var(--border); border-radius: 6px;
+  overflow: hidden; position: relative; height: 150px;
+}
+#bt-equity-label {
+  position: absolute; top: 4px; left: 8px; z-index: 5;
+  font-size: 9px; color: var(--sub); pointer-events: none;
+  background: rgba(9,13,19,0.6); padding: 1px 4px; border-radius: 3px;
+}
+#bt-equity-chart { width: 100%; height: 150px; }
+
+#bt-status {
+  font-size: 12px; color: var(--sub); padding: 8px 0;
+}
+
 /* ════ Utility ══════════════════════════════════════════════════ */
 .text-green  { color: var(--green); }
 .text-red    { color: var(--red); }
@@ -679,6 +731,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
       <button class="tab-btn"        data-tab="stoch">🔬 随机模型</button>
       <button class="tab-btn"        data-tab="grid">📐 网格挂单</button>
       <button class="tab-btn"        data-tab="report">📄 分析报告</button>
+      <button class="tab-btn"        data-tab="backtest">📊 策略回测</button>
     </div>
 
     <!-- Tab content -->
@@ -728,6 +781,61 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
         <pre id="report-text" class="report-pre">暂无报告，请先执行分析</pre>
       </div>
 
+      <!-- ⑦ 策略回测 -->
+      <div id="tab-backtest" class="tab-pane">
+
+        <!-- 参数控制行 -->
+        <div class="bt-controls">
+          <div class="bt-ctrl-group">
+            <label>策略选择</label>
+            <select id="bt-strategy">
+              <option value="signal_resonance">多指标共振策略</option>
+            </select>
+          </div>
+          <div class="bt-ctrl-group">
+            <label>多头阈值(1-14)</label>
+            <input type="number" id="bt-long-thr"  value="6" min="1" max="14" step="1">
+          </div>
+          <div class="bt-ctrl-group">
+            <label>空头阈值(1-14)</label>
+            <input type="number" id="bt-short-thr" value="6" min="1" max="14" step="1">
+          </div>
+          <div class="bt-ctrl-group">
+            <label>止损(×ATR)</label>
+            <input type="number" id="bt-sl-mult"   value="1.5" min="0.5" max="5"  step="0.5">
+          </div>
+          <div class="bt-ctrl-group">
+            <label>止盈(×ATR)</label>
+            <input type="number" id="bt-tp-mult"   value="2.5" min="0.5" max="10" step="0.5">
+          </div>
+          <div style="display:flex; gap:6px; align-items:flex-end;">
+            <button id="btn-run-backtest"   class="btn-bt-run">▶ 启动回测</button>
+            <button id="btn-clear-backtest" class="btn-bt-clear">✕ 清除</button>
+          </div>
+        </div>
+
+        <!-- 状态 / 提示 -->
+        <div id="bt-status">
+          📌 品种、周期、资金参数复用左侧控制栏设置，可直接点击「启动回测」
+        </div>
+
+        <!-- 统计指标卡片 -->
+        <div id="bt-metrics" class="card-row" style="display:none;"></div>
+
+        <!-- 资金曲线图表 -->
+        <div id="bt-equity-wrap" style="display:none; margin:8px 0;">
+          <div id="bt-equity-label">📈 资金曲线</div>
+          <div id="bt-equity-chart"></div>
+        </div>
+
+        <!-- 交易明细表格 -->
+        <div id="bt-trades-wrap" style="display:none;"></div>
+
+        <!-- 回测日志 -->
+        <div id="bt-log-wrap" style="display:none; margin-bottom:10px;"></div>
+
+      </div><!-- #tab-backtest -->
+
     </div><!-- #tab-content -->
   </div><!-- #bottom-panel -->
 
@@ -748,5 +856,6 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 
 <script src="/static/js/chart.js"></script>
 <script src="/static/js/app.js"></script>
+<script src="/static/js/backtest.js"></script>
 </body>
 </html>

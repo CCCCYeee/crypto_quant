@@ -30,13 +30,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # ── 导入全部原有业务逻辑模块（零修改）────────────────────────────
-from data_fetcher          import get_all_market_data, fetch_ticker_24h
+from data_fetcher          import get_all_market_data, fetch_ticker_24h, fetch_klines
 from indicators.indicators import calc_all_indicators
 from support_resistance    import calc_sr_levels
 from trading_plan          import calc_signal_score, generate_trading_plan, generate_grid_orders
 from stochastic_models     import run_stochastic_analysis
 from market_regime         import detect_market_regime, calc_kelly_position
 from report                import generate_report
+
+# ── 回测引擎（新增，解耦独立模块）────────────────────────────────
+from backtest              import run_backtest, STRATEGIES as BT_STRATEGIES
 
 
 # ════════════════════════════════════════════════════════════════
@@ -355,6 +358,76 @@ async def api_price(symbol: str):
 @app.get("/api/symbols")
 async def api_symbols():
     return {"symbols": SYMBOLS}
+
+
+# ════════════════════════════════════════════════════════════════
+# 回测 API（新增，不影响任何现有路由）
+# ════════════════════════════════════════════════════════════════
+
+@app.get("/api/backtest/strategies")
+async def api_backtest_strategies():
+    """获取可用回测策略列表（供前端下拉）"""
+    return {"strategies": BT_STRATEGIES}
+
+
+class BacktestRequest(BaseModel):
+    symbol:          str   = Field("BTCUSDT",          description="交易对")
+    interval:        str   = Field("1h",               description="K线周期")
+    limit:           int   = Field(300,                description="回测K线根数")
+    initial_capital: float = Field(10_000.0,           description="初始本金 USDT")
+    leverage:        float = Field(5.0,                description="杠杆倍数")
+    risk_pct:        float = Field(0.02,               description="单次风险比例（小数）")
+    long_threshold:  int   = Field(6,                  description="多头触发评分阈值（1~14）")
+    short_threshold: int   = Field(6,                  description="空头触发评分阈值（1~14）")
+    atr_sl_mult:     float = Field(1.5,                description="止损 ATR 倍数")
+    atr_tp_mult:     float = Field(2.5,                description="止盈 ATR 倍数")
+    warmup:          int   = Field(60,                 description="指标预热根数")
+    strategy:        str   = Field("signal_resonance", description="策略名称")
+
+
+def _run_backtest_sync(req: BacktestRequest) -> Dict:
+    """
+    在线程池中同步执行回测，不阻塞事件循环。
+    步骤：① 拉取历史K线 → ② 计算全量指标 → ③ 运行回测引擎 → ④ 清洗结果
+    """
+    raw_df = fetch_klines(req.symbol.upper(), req.interval, req.limit)
+    df     = calc_all_indicators(raw_df.copy())
+
+    result = run_backtest(
+        df               = df,
+        initial_capital  = req.initial_capital,
+        leverage         = req.leverage,
+        risk_pct         = req.risk_pct,
+        long_threshold   = req.long_threshold,
+        short_threshold  = req.short_threshold,
+        atr_sl_mult      = req.atr_sl_mult,
+        atr_tp_mult      = req.atr_tp_mult,
+        warmup           = req.warmup,
+        strategy         = req.strategy,
+    )
+    return _clean(result)
+
+
+@app.post("/api/backtest")
+async def api_backtest(req: BacktestRequest):
+    """
+    执行历史回测，返回：资金曲线、交易标记、统计指标、逐步日志。
+    计算在线程池中异步执行，不阻塞主事件循环。
+    """
+    loop = asyncio.get_event_loop()
+    try:
+        data = await loop.run_in_executor(_executor, _run_backtest_sync, req)
+        return JSONResponse(content={"ok": True, "data": data})
+    except ConnectionError as e:
+        return JSONResponse(
+            status_code=503,
+            content={"ok": False, "error": f"网络连接失败：{e}"},
+        )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"ok": False, "error": str(e), "trace": traceback.format_exc()},
+        )
 
 
 # ════════════════════════════════════════════════════════════════

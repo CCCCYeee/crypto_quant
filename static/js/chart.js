@@ -421,12 +421,40 @@ const Chart = (() => {
     }
   }
 
+  // ════════════════════════════════════════════════════
+  // 回测交易标记（新增，不影响任何现有功能）
+  // ════════════════════════════════════════════════════
+
+  /**
+   * 在主图蜡烛图上渲染回测买卖标记。
+   * @param {Array} markers  [{time, position, color, shape, text}, ...]
+   *   time     : Unix 秒时间戳（与K线时间轴对齐）
+   *   position : 'aboveBar' | 'belowBar'
+   *   color    : 颜色字符串
+   *   shape    : 'arrowUp' | 'arrowDown'
+   *   text     : 标记文字
+   */
+  function setTradeMarkers(markers) {
+    if (!_s.candle || !Array.isArray(markers)) return;
+    // lightweight-charts 要求 markers 按 time 升序排列
+    const sorted = [...markers].sort((a, b) => a.time - b.time);
+    _s.candle.setMarkers(sorted);
+  }
+
+  /** 清除主图上的所有回测标记 */
+  function clearTradeMarkers() {
+    if (!_s.candle) return;
+    _s.candle.setMarkers([]);
+  }
+
   // ── 公开 API ──────────────────────────────────────────
   return {
     init,
     setData,
     setPriceLines,
     toggleOverlay,
+    setTradeMarkers,
+    clearTradeMarkers,
     /** 当前叠加层状态 */
     get overlays() { return { ..._ovl }; },
   };
