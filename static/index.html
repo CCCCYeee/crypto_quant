@@ -453,6 +453,35 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 }
 .alert-btn-dismiss:hover { background: #2455a4; }
 
+/* ════ Alert Toggle Switch (v2.1) ═══════════════════════════════ */
+.toggle-wrap {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 5px 0 2px;
+}
+.toggle-label-text { font-size: 11px; color: var(--sub); }
+.toggle-switch {
+  position: relative; display: inline-block;
+  width: 38px; height: 20px; flex-shrink: 0; cursor: pointer;
+}
+.toggle-switch input { opacity: 0; width: 0; height: 0; }
+.toggle-slider {
+  position: absolute; inset: 0;
+  background: var(--border); border-radius: 20px;
+  transition: background 0.2s;
+}
+.toggle-slider::before {
+  content: ''; position: absolute;
+  width: 14px; height: 14px; left: 3px; bottom: 3px;
+  background: var(--sub); border-radius: 50%; transition: transform 0.2s, background 0.2s;
+}
+.toggle-switch input:checked + .toggle-slider { background: #1a4731; border: 1px solid var(--green); }
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(18px); background: var(--green);
+}
+#alert-status-text {
+  font-size: 10px; margin-bottom: 4px; min-height: 14px;
+}
+
 /* ════ Utility ══════════════════════════════════════════════════ */
 .text-green  { color: var(--green); }
 .text-red    { color: var(--red); }
@@ -578,7 +607,19 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
     <div style="margin: 7px 0;">
       <button class="btn-secondary" id="btn-monitor">📡 开启价格监控</button>
     </div>
-    <div id="alert-list" style="max-height:80px; overflow-y:auto;"></div>
+
+    <!-- v2.1 价格预警开关 ────────────────────────────── -->
+    <div class="toggle-wrap">
+      <span class="toggle-label-text">🔔 价格预警</span>
+      <label class="toggle-switch" title="开启/关闭价格入场区间弹窗提醒">
+        <input type="checkbox" id="alert-toggle">
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div id="alert-status-text"></div>
+    <!-- ────────────────────────────────────────────── -->
+
+    <div id="alert-list" style="max-height:72px; overflow-y:auto;"></div>
   </div>
 
   <!-- Footer -->

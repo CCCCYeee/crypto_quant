@@ -19,6 +19,19 @@ const App = (() => {
   let _wsActive  = false;
   let _alertQueue = [];   // 待展示的入场提醒队列
 
+  // ── v2.1 告警开关 & 防抖控制 ───────────────────────────
+  // localStorage 持久化 key（刷新后保留用户设置）
+  const _ALERT_STORAGE_KEY = 'qs_alert_enabled';
+  // 同方向报警冷却期：5 分钟内不重复弹窗
+  const _ALERT_COOLDOWN_MS = 5 * 60 * 1000;
+  // 默认开启（首次访问或未写入 storage 时）
+  let _alertEnabled  = localStorage.getItem(_ALERT_STORAGE_KEY) !== 'false';
+  // 记录各方向上次实际触发的时间戳，用于冷却判断
+  let _lastAlertAt   = { long: 0, short: 0 };
+  // 上次向服务端注册告警的计划特征串，价位未变则跳过重注册
+  // 避免重置服务端 triggered 标志，从根本上消除重复触发
+  let _lastPlanKey   = '';
+
   // Web Audio 上下文（懒初始化，需要用户手势后才能创建）
   let _audioCtx  = null;
 
@@ -539,11 +552,19 @@ const App = (() => {
   function _registerPlanAlerts(plan) {
     if (!_ws || _ws.readyState !== WebSocket.OPEN || !plan) return;
 
-    // 先清空旧提醒
-    _ws.send(JSON.stringify({ cmd: 'clear_alerts' }));
-
     const L = plan.long;
     const S = plan.short;
+
+    // ── v2.1 稳定性检查 ──────────────────────────────────
+    // 用四个边界价位拼成特征串；价位未变化则跳过重注册，
+    // 避免每次分析都重置服务端 triggered 标志，从根本上杜绝重复触发。
+    const planKey = `${L?.gtc_lo}:${L?.gtc_hi}:${S?.gtc_lo}:${S?.gtc_hi}`;
+    if (planKey === _lastPlanKey) return;
+    _lastPlanKey = planKey;
+
+    // 先清空旧提醒（仅在计划价位真正变化时才重置）
+    _ws.send(JSON.stringify({ cmd: 'clear_alerts' }));
+
     if (L?.gtc_lo != null) {
       _ws.send(JSON.stringify({
         cmd: 'add_alert', direction: 'long',
@@ -591,6 +612,15 @@ const App = (() => {
   // ══════════════════════════════════════════════════════
 
   function _queueAlert(trigger) {
+    // ── v2.1 全局告警开关检查 ─────────────────────────────
+    if (!_alertEnabled) return;
+
+    // ── v2.1 同向冷却期检查（5 分钟内同方向不重复弹窗）────
+    const dir = trigger.direction === 'short' ? 'short' : 'long';
+    const now = Date.now();
+    if (now - (_lastAlertAt[dir] || 0) < _ALERT_COOLDOWN_MS) return;
+    _lastAlertAt[dir] = now;
+
     _alertQueue.push(trigger);
     if (_alertQueue.length === 1) _showNextAlert();
   }
@@ -616,6 +646,30 @@ const App = (() => {
     _alertQueue.shift();
     // 若队列还有待展示的提醒，延迟500ms展示下一个
     if (_alertQueue.length) setTimeout(_showNextAlert, 500);
+  }
+
+  // ── v2.1 告警开关：同步 UI 状态文字与样式 ──────────────
+  function _syncAlertToggleUI(enabled) {
+    const statusEl = document.getElementById('alert-status-text');
+    const checkEl  = document.getElementById('alert-toggle');
+    if (statusEl) {
+      statusEl.textContent = enabled ? '✅ 预警已开启' : '⛔ 预警已关闭';
+      statusEl.style.color = enabled ? 'var(--green)' : 'var(--red)';
+    }
+    if (checkEl && checkEl.checked !== enabled) checkEl.checked = enabled;
+  }
+
+  // ── v2.1 告警开关：切换并持久化，供 HTML inline & 内部调用 ──
+  function setAlertEnabled(enabled) {
+    _alertEnabled = !!enabled;
+    localStorage.setItem(_ALERT_STORAGE_KEY, _alertEnabled ? 'true' : 'false');
+    _syncAlertToggleUI(_alertEnabled);
+
+    // 关闭时立即清空队列并收起弹窗
+    if (!_alertEnabled) {
+      _alertQueue = [];
+      document.getElementById('alert-overlay')?.classList.remove('show');
+    }
   }
 
   function _playAlertSound() {
@@ -785,6 +839,14 @@ const App = (() => {
       else           { startMonitor(); }
     });
 
+    // ── v2.1 告警开关初始化（从 localStorage 恢复状态）──────
+    const alertToggleEl = document.getElementById('alert-toggle');
+    if (alertToggleEl) {
+      alertToggleEl.checked = _alertEnabled;
+      alertToggleEl.addEventListener('change', (e) => setAlertEnabled(e.target.checked));
+    }
+    _syncAlertToggleUI(_alertEnabled);
+
     // 弹窗确认按钮
     document.getElementById('btn-alert-dismiss')?.addEventListener('click', dismissAlert);
 
@@ -808,6 +870,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   // 公开接口（供 HTML 内联事件调用）
-  return { copyReport, downloadReport, dismissAlert };
+  // v2.1 新增 setAlertEnabled 供外部直接调用
+  return { copyReport, downloadReport, dismissAlert, setAlertEnabled };
 
 })();
