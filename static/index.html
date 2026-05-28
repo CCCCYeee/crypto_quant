@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>加密货币量化分析系统 v2.0</title>
+
+<!-- TailwindCSS CDN（仅用于辅助布局，主题以自定义 CSS 为主）-->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- lightweight-charts v4.1 -->
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+
+<style>
+/* ════ Reset & Base ════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0d1117;
+  --panel:     #161b22;
+  --card:      #1c2128;
+  --border:    #30363d;
+  --text:      #cdd9e5;
+  --sub:       #768390;
+  --green:     #3fb950;
+  --red:       #f85149;
+  --blue:      #388bfd;
+  --orange:    #e3b341;
+  --cyan:      #39c5cf;
+  --sidebar-w: 258px;
+  --topbar-h:  50px;
+  --panel-h:   270px;
+}
+
+html, body {
+  height: 100%; width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}
+
+/* ════ Scrollbar ════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--panel); }
+::-webkit-scrollbar-thumb { background: #444d56; border-radius: 3px; }
+
+/* ════ Layout Root ═════════════════════════════════════════════ */
+#app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+/* ════ Sidebar ══════════════════════════════════════════════════ */
+#sidebar {
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 0 12px;
+}
+
+.sb-logo {
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+}
+.sb-logo-icon { font-size: 20px; }
+.sb-logo-title { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.sb-logo-sub   { font-size: 10px; color: var(--sub); }
+
+.sb-section { padding: 10px 14px 4px; }
+.sb-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.8px; color: var(--sub); margin-bottom: 6px;
+}
+
+/* Form controls */
+.form-select, .form-input {
+  width: 100%; background: var(--card); border: 1px solid var(--border);
+  border-radius: 6px; color: var(--text); padding: 6px 9px;
+  font-size: 12px; outline: none; appearance: none; -webkit-appearance: none;
+  transition: border-color 0.15s;
+}
+.form-select:focus, .form-input:focus { border-color: var(--blue); }
+.form-select option { background: var(--card); }
+
+.form-group { margin-bottom: 8px; }
+.form-group label {
+  display: block; font-size: 11px; color: var(--sub); margin-bottom: 4px;
+}
+
+.range-row { display: flex; align-items: center; gap: 8px; }
+input[type="range"] {
+  flex: 1; height: 4px; accent-color: var(--blue);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+input[type="range"]::-webkit-slider-track {
+  height: 4px; background: var(--border); border-radius: 2px;
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 13px; height: 13px;
+  background: var(--blue); border-radius: 50%; cursor: pointer;
+}
+
+/* Interval buttons */
+.interval-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+}
+.int-btn {
+  padding: 5px 2px; font-size: 11px; font-weight: 600; text-align: center;
+  border-radius: 5px; background: var(--card); border: 1px solid var(--border);
+  color: var(--sub); cursor: pointer; transition: all 0.15s;
+}
+.int-btn:hover { background: #2d333b; color: var(--text); }
+.int-btn.active { background: #1f3a63; border-color: var(--blue); color: #79b8ff; }
+
+/* Toggle overlay buttons */
+.overlay-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+.ovl-btn {
+  padding: 4px 9px; font-size: 11px; border-radius: 5px;
+  background: var(--card); border: 1px solid var(--border);
+  color: var(--sub); cursor: pointer; transition: all 0.15s;
+}
+.ovl-btn:hover { color: var(--text); }
+.ovl-btn.active { background: #162617; border-color: #3fb95088; color: var(--green); }
+.ovl-btn.active-macd  { background: #162030; border-color: #388bfd88; color: var(--blue); }
+
+/* Action buttons */
+.btn-primary {
+  width: 100%; padding: 9px; border-radius: 7px; font-size: 13px; font-weight: 700;
+  background: #1f3a63; border: 1px solid var(--blue); color: #79b8ff;
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-primary:hover { background: #2455a4; }
+.btn-primary:active { transform: scale(0.98); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  width: 100%; padding: 7px; border-radius: 6px; font-size: 12px;
+  background: var(--card); border: 1px solid var(--border); color: var(--sub);
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-secondary:hover { background: #2d333b; color: var(--text); }
+
+.btn-monitor-on  { border-color: var(--green); color: var(--green); }
+.btn-monitor-off { border-color: #f85149aa; color: var(--red); }
+
+.sb-divider { height: 1px; background: var(--border); margin: 8px 14px; }
+
+/* Monitor */
+.monitor-status {
+  font-size: 11px; padding: 3px 0; display: flex; align-items: center; gap: 5px;
+}
+.pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--sub); display: inline-block;
+}
+.pulse-dot.active { background: var(--green); animation: pulse 1.5s infinite; }
+@keyframes pulse {
+  0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+.alert-item {
+  font-size: 10px; color: var(--sub); padding: 3px 0;
+  border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+}
+
+/* ════ Main Column ══════════════════════════════════════════════ */
+#main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ════ Top Bar ══════════════════════════════════════════════════ */
+#topbar {
+  height: var(--topbar-h);
+  min-height: var(--topbar-h);
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.tb-symbol { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.tb-price  { font-size: 22px; font-weight: 900; white-space: nowrap; }
+.tb-change { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.tb-metric {
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-width: 70px;
+}
+.tb-metric-label { font-size: 9px; color: var(--sub); text-transform: uppercase; }
+.tb-metric-value { font-size: 13px; font-weight: 700; }
+
+.tb-divider { width: 1px; height: 28px; background: var(--border); flex-shrink: 0; }
+
+.tb-right {
+  margin-left: auto; display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+}
+.tb-ts { font-size: 10px; color: var(--sub); }
+#ws-dot { font-size: 10px; }
+
+/* ════ Chart Area ═══════════════════════════════════════════════ */
+#chart-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+  background: var(--bg);
+}
+
+#chart-main {
+  flex: 7;
+  min-height: 0;
+  position: relative;
+}
+#chart-macd {
+  flex: 2;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  position: relative;
+  display: block;
+}
+#chart-macd.hidden { display: none; flex: 0; }
+
+/* Hover info overlay */
+#hover-info {
+  position: absolute; top: 8px; left: 8px; z-index: 10;
+  background: rgba(22, 27, 34, 0.88); border: 1px solid var(--border);
+  border-radius: 6px; padding: 6px 10px; font-size: 10px; line-height: 1.7;
+  pointer-events: none; min-width: 160px;
+  backdrop-filter: blur(4px);
+}
+#hover-info.hidden { display: none; }
+
+/* Loading overlay */
+#loading {
+  position: absolute; inset: 0;
+  background: rgba(13, 17, 23, 0.88);
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  z-index: 50; backdrop-filter: blur(3px);
+}
+#loading.show { display: flex; }
+
+.spinner {
+  width: 34px; height: 34px;
+  border: 3px solid var(--border); border-top-color: var(--blue);
+  border-radius: 50%; animation: spin 0.75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 13px; color: var(--sub); }
+
+/* ════ Bottom Panel ═════════════════════════════════════════════ */
+#bottom-panel {
+  height: var(--panel-h);
+  min-height: var(--panel-h);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+/* Tabs */
+#tab-bar {
+  display: flex; border-bottom: 1px solid var(--border);
+  padding: 0 14px; overflow-x: auto; flex-shrink: 0;
+  scrollbar-width: none;
+}
+#tab-bar::-webkit-scrollbar { display: none; }
+
+.tab-btn {
+  padding: 8px 14px; font-size: 12px; color: var(--sub);
+  cursor: pointer; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: all 0.15s; flex-shrink: 0;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+/* Tab content area */
+#tab-content {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 10px 14px;
+}
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* ════ Cards ════════════════════════════════════════════════════ */
+.card-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.metric-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 7px; padding: 8px 11px; flex: 1; min-width: 90px;
+}
+.mc-label { font-size: 9px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+.mc-value { font-size: 16px; font-weight: 700; }
+.mc-sub   { font-size: 10px; color: var(--sub); margin-top: 1px; }
+
+/* Badges */
+.badge {
+  display: inline-block; padding: 2px 7px; border-radius: 4px;
+  font-size: 10px; margin: 2px; white-space: nowrap;
+}
+.badge-long  { background: #162617; color: #3fb950; border: 1px solid #3fb95040; }
+.badge-short { background: #2b1115; color: #f85149; border: 1px solid #f8514940; }
+.badge-warn  { background: #2b1d00; color: #e3b341; border: 1px solid #e3b34140; }
+.badge-neutral{ background: var(--card); color: var(--sub); border: 1px solid var(--border); }
+
+/* Signal score box */
+.score-box {
+  border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 200px;
+}
+.score-box.long  { background: rgba(63,185,80,0.05); border: 1px solid rgba(63,185,80,0.3); }
+.score-box.short { background: rgba(248,81,73,0.05); border: 1px solid rgba(248,81,73,0.3); }
+.score-num { font-size: 38px; font-weight: 900; line-height: 1; }
+.score-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
+.score-badges { margin-top: 6px; }
+
+/* Plan card */
+.plan-card {
+  border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 210px;
+}
+.plan-card.long  { background: rgba(63,185,80,0.04); border: 1px solid rgba(63,185,80,0.25); }
+.plan-card.short { background: rgba(248,81,73,0.04); border: 1px solid rgba(248,81,73,0.25); }
+.plan-head { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+.plan-row {
+  display: flex; justify-content: space-between; padding: 3px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 11px;
+}
+.plan-row:last-child { border-bottom: none; }
+.plan-row .lbl { color: var(--sub); }
+.plan-row .val { font-weight: 600; }
+
+/* S/R small card */
+.sr-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px; min-width: 150px;
+}
+.sr-row {
+  display: flex; justify-content: space-between; padding: 3px 0;
+  font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.03);
+}
+.sr-row:last-child { border-bottom: none; }
+
+/* Stoch model rows */
+.stoch-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 160px;
+}
+.stoch-head { font-size: 10px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.stoch-row {
+  display: flex; justify-content: space-between; padding: 3px 0;
+  font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.stoch-row:last-child { border-bottom: none; }
+.stoch-row .sl { color: var(--sub); }
+.stoch-row .sv { font-weight: 600; }
+
+.regime-badge {
+  display: inline-block; padding: 3px 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 700; margin-bottom: 6px;
+}
+
+.kelly-card {
+  background: rgba(56,139,253,0.05); border: 1px solid rgba(56,139,253,0.3);
+  border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 160px;
+}
+
+/* Grid table */
+.grid-wrap { overflow-x: auto; }
+table.grid-table {
+  width: 100%; border-collapse: collapse; font-size: 11px;
+}
+table.grid-table th {
+  background: var(--card); color: var(--sub);
+  padding: 5px 8px; text-align: left; font-weight: 600;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+table.grid-table td {
+  padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.03);
+  white-space: nowrap;
+}
+table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
+.warn-cell { color: #e3b341; }
+
+/* Report */
+.report-pre {
+  background: #090d13; border: 1px solid var(--border);
+  border-radius: 7px; padding: 12px; font-size: 11px;
+  font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+  color: #b3c2d1; white-space: pre-wrap; word-break: break-word;
+  line-height: 1.6; max-height: 195px; overflow-y: auto;
+}
+.report-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+.report-btn {
+  padding: 4px 12px; border-radius: 5px; font-size: 11px;
+  background: var(--card); border: 1px solid var(--border);
+  color: var(--sub); cursor: pointer; transition: all 0.15s;
+}
+.report-btn:hover { color: var(--text); background: #2d333b; }
+
+/* Warning banner */
+.warn-banner {
+  background: #2b1d00; border: 1px solid #e3b34155;
+  border-radius: 6px; padding: 7px 12px; color: var(--orange);
+  font-size: 11px; font-weight: 600; margin: 6px 0;
+}
+
+/* ════ Alert Popup ═══════════════════════════════════════════════ */
+#alert-overlay {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(0,0,0,0.72); backdrop-filter: blur(5px);
+  display: none; align-items: center; justify-content: center;
+}
+#alert-overlay.show { display: flex; }
+
+#alert-box {
+  background: var(--panel); border: 2px solid var(--orange);
+  border-radius: 14px; padding: 28px 36px; max-width: 420px; width: 92%;
+  text-align: center; box-shadow: 0 0 40px rgba(227,179,65,0.2);
+  animation: alertIn 0.25s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes alertIn {
+  from { transform: scale(0.8) translateY(20px); opacity: 0; }
+  to   { transform: scale(1) translateY(0);      opacity: 1; }
+}
+.alert-icon  { font-size: 36px; margin-bottom: 10px; }
+.alert-title { font-size: 18px; font-weight: 800; color: var(--orange); margin-bottom: 8px; }
+.alert-body  { font-size: 14px; color: var(--text); margin-bottom: 20px; line-height: 1.5; }
+.alert-btns  { display: flex; gap: 12px; justify-content: center; }
+.alert-btn-dismiss {
+  padding: 9px 24px; border-radius: 7px; font-size: 13px; font-weight: 600;
+  background: #1f3a63; border: 1px solid var(--blue); color: #79b8ff;
+  cursor: pointer; transition: all 0.15s;
+}
+.alert-btn-dismiss:hover { background: #2455a4; }
+
+/* ════ Utility ══════════════════════════════════════════════════ */
+.text-green  { color: var(--green); }
+.text-red    { color: var(--red); }
+.text-blue   { color: var(--blue); }
+.text-orange { color: var(--orange); }
+.text-cyan   { color: var(--cyan); }
+.text-sub    { color: var(--sub); }
+
+.divider { height: 1px; background: var(--border); margin: 8px 0; }
+
+.section-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═══════════════════════ SIDEBAR ═══════════════════════ -->
+<aside id="sidebar">
+  <!-- Logo -->
+  <div class="sb-logo">
+    <span class="sb-logo-icon">📊</span>
+    <div>
+      <div class="sb-logo-title">量化分析系统</div>
+      <div class="sb-logo-sub">Crypto Quant Pro v2.0</div>
+    </div>
+  </div>
+
+  <!-- Symbol -->
+  <div class="sb-section">
+    <div class="sb-label">交易标的</div>
+    <div class="form-group">
+      <select id="symbol-select" class="form-select">
+        <option value="BTCUSDT">BTC / USDT</option>
+        <option value="ETHUSDT">ETH / USDT</option>
+        <option value="SOLUSDT">SOL / USDT</option>
+        <option value="BNBUSDT">BNB / USDT</option>
+        <option value="XRPUSDT">XRP / USDT</option>
+        <option value="DOGEUSDT">DOGE / USDT</option>
+        <option value="ADAUSDT">ADA / USDT</option>
+        <option value="AVAXUSDT">AVAX / USDT</option>
+        <option value="LINKUSDT">LINK / USDT</option>
+        <option value="DOTUSDT">DOT / USDT</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Interval -->
+  <div class="sb-section">
+    <div class="sb-label">K 线周期</div>
+    <div class="interval-grid">
+      <button class="int-btn" data-interval="1m">1m</button>
+      <button class="int-btn" data-interval="5m">5m</button>
+      <button class="int-btn" data-interval="15m">15m</button>
+      <button class="int-btn" data-interval="30m">30m</button>
+      <button class="int-btn active" data-interval="1h">1h</button>
+      <button class="int-btn" data-interval="2h">2h</button>
+      <button class="int-btn" data-interval="4h">4h</button>
+      <button class="int-btn" data-interval="1d">1d</button>
+    </div>
+  </div>
+
+  <div class="sb-divider"></div>
+
+  <!-- Capital params -->
+  <div class="sb-section">
+    <div class="sb-label">交易参数</div>
+    <div class="form-group">
+      <label>💰 总资金 (USDT)</label>
+      <input type="number" id="total-funds" class="form-input" value="10000" min="100" max="10000000" step="500">
+    </div>
+    <div class="form-group">
+      <label>⚡ 杠杆倍数</label>
+      <input type="number" id="leverage" class="form-input" value="5" min="1" max="125" step="1">
+    </div>
+    <div class="form-group">
+      <label>🎯 风险比例：<span id="risk-label" class="text-orange">2.0</span>%</label>
+      <input type="range" id="risk-pct" min="0.5" max="5.0" step="0.5" value="2.0">
+    </div>
+    <div class="form-group">
+      <label>📊 K 线根数</label>
+      <select id="limit-select" class="form-select">
+        <option value="100">100 根</option>
+        <option value="200">200 根</option>
+        <option value="300" selected>300 根</option>
+        <option value="500">500 根</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="sb-divider"></div>
+
+  <!-- Chart overlays -->
+  <div class="sb-section">
+    <div class="sb-label">图表叠加层</div>
+    <div class="overlay-grid">
+      <button class="ovl-btn active"      id="ovl-ma">均线</button>
+      <button class="ovl-btn active"      id="ovl-boll">布林带</button>
+      <button class="ovl-btn active"      id="ovl-vwap">VWAP</button>
+      <button class="ovl-btn active-macd" id="ovl-macd">MACD</button>
+      <button class="ovl-btn"             id="ovl-sr">S/R线</button>
+    </div>
+  </div>
+
+  <div class="sb-divider"></div>
+
+  <!-- Actions -->
+  <div class="sb-section">
+    <div style="display:flex; flex-direction:column; gap:7px;">
+      <button class="btn-primary"   id="btn-analyze">🔍 全面分析 &amp; 生成计划</button>
+      <button class="btn-secondary" id="btn-refresh">🔄 刷新数据</button>
+    </div>
+  </div>
+
+  <div class="sb-divider"></div>
+
+  <!-- Price monitor -->
+  <div class="sb-section">
+    <div class="sb-label">价格监控</div>
+    <div class="monitor-status" id="monitor-status">
+      <span class="pulse-dot" id="pulse-dot"></span>
+      <span id="monitor-label">未开启监控</span>
+    </div>
+    <div style="margin: 7px 0;">
+      <button class="btn-secondary" id="btn-monitor">📡 开启价格监控</button>
+    </div>
+    <div id="alert-list" style="max-height:80px; overflow-y:auto;"></div>
+  </div>
+
+  <!-- Footer -->
+  <div style="margin-top:auto; padding:8px 14px 0;">
+    <div style="font-size:10px; color:#3d4552; line-height:1.8;">
+      ⚠️ 仅供技术参考，不构成投资建议<br>
+      加密货币交易风险极高，请严格执行止损
+    </div>
+    <div id="last-update" style="font-size:10px; color:#3d4552; margin-top:4px;"></div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════ MAIN ════════════════════════════ -->
+<main id="main">
+
+  <!-- TOP BAR -->
+  <header id="topbar">
+    <span class="tb-symbol" id="tb-symbol">BTCUSDT</span>
+    <span class="tb-price"  id="tb-price" style="color:#cdd9e5;">--</span>
+    <span class="tb-change" id="tb-change">--</span>
+    <div class="tb-divider"></div>
+    <!-- Dynamic market metrics -->
+    <div id="tb-metrics" style="display:flex; align-items:center; gap:16px; flex-wrap:nowrap; overflow:hidden;">
+      <!-- filled by JS -->
+    </div>
+    <!-- Right side -->
+    <div class="tb-right">
+      <span id="ws-dot">⚫</span>
+      <span class="tb-ts" id="update-ts">--</span>
+    </div>
+  </header>
+
+  <!-- CHART AREA -->
+  <div id="chart-area">
+    <div id="chart-main">
+      <!-- Hover info overlay -->
+      <div id="hover-info" class="hidden">
+        <div id="hover-content"></div>
+      </div>
+    </div>
+    <div id="chart-macd"></div>
+
+    <!-- Loading overlay -->
+    <div id="loading">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text">正在获取行情数据…</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM PANEL -->
+  <div id="bottom-panel">
+    <!-- Tab bar -->
+    <div id="tab-bar">
+      <button class="tab-btn active" data-tab="sentiment">📡 市场情绪</button>
+      <button class="tab-btn"        data-tab="signal">🎯 信号评分</button>
+      <button class="tab-btn"        data-tab="plan">📋 交易计划</button>
+      <button class="tab-btn"        data-tab="stoch">🔬 随机模型</button>
+      <button class="tab-btn"        data-tab="grid">📐 网格挂单</button>
+      <button class="tab-btn"        data-tab="report">📄 分析报告</button>
+    </div>
+
+    <!-- Tab content -->
+    <div id="tab-content">
+
+      <!-- ① 市场情绪 -->
+      <div id="tab-sentiment" class="tab-pane active">
+        <div id="sentiment-content" class="card-row">
+          <div style="color:var(--sub); font-size:12px; padding:20px 0;">请先执行分析</div>
+        </div>
+      </div>
+
+      <!-- ② 信号评分 -->
+      <div id="tab-signal" class="tab-pane">
+        <div id="signal-content" class="section-row">
+          <div style="color:var(--sub); font-size:12px; padding:20px 0;">请先执行分析</div>
+        </div>
+      </div>
+
+      <!-- ③ 交易计划 -->
+      <div id="tab-plan" class="tab-pane">
+        <div id="plan-content" class="section-row">
+          <div style="color:var(--sub); font-size:12px; padding:20px 0;">请先执行分析</div>
+        </div>
+      </div>
+
+      <!-- ④ 随机模型 -->
+      <div id="tab-stoch" class="tab-pane">
+        <div id="stoch-content" class="section-row">
+          <div style="color:var(--sub); font-size:12px; padding:20px 0;">请先执行分析</div>
+        </div>
+      </div>
+
+      <!-- ⑤ 网格挂单 -->
+      <div id="tab-grid" class="tab-pane">
+        <div id="grid-content" class="section-row">
+          <div style="color:var(--sub); font-size:12px; padding:20px 0;">请先执行分析</div>
+        </div>
+      </div>
+
+      <!-- ⑥ 分析报告 -->
+      <div id="tab-report" class="tab-pane">
+        <div class="report-actions">
+          <button class="report-btn" id="btn-copy-report">📋 复制报告</button>
+          <button class="report-btn" id="btn-dl-report">⬇️ 下载 .txt</button>
+        </div>
+        <pre id="report-text" class="report-pre">暂无报告，请先执行分析</pre>
+      </div>
+
+    </div><!-- #tab-content -->
+  </div><!-- #bottom-panel -->
+
+</main><!-- #main -->
+</div><!-- #app -->
+
+<!-- ═════════════════════ ALERT POPUP ════════════════════════ -->
+<div id="alert-overlay">
+  <div id="alert-box">
+    <div class="alert-icon">🔔</div>
+    <div class="alert-title" id="alert-title">价格进入入场区间！</div>
+    <div class="alert-body"  id="alert-body">--</div>
+    <div class="alert-btns">
+      <button class="alert-btn-dismiss" id="btn-alert-dismiss">✓ 确认</button>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/chart.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

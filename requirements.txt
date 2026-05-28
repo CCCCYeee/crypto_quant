@@ -1,0 +1,13 @@
+# 加密货币量化分析系统 v2.0 — FastAPI 版依赖
+# 安装：pip install -r requirements_web.txt
+
+# === Web 框架 ===
+fastapi>=0.111.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# === 原有依赖（保留全部业务逻辑）===
+pandas>=2.2.2
+numpy>=1.26.4
+scipy>=1.13.0
+requests>=2.32.0
