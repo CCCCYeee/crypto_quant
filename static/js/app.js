@@ -854,12 +854,13 @@ const App = (() => {
     document.getElementById('btn-copy-report')?.addEventListener('click', copyReport);
     document.getElementById('btn-dl-report')?.addEventListener('click', downloadReport);
 
-    // 品种切换时同步 WS
+    // 品种切换时：同步 WS 品种 + 自动加载新品种行情
     document.getElementById('symbol-select')?.addEventListener('change', (e) => {
       document.getElementById('tb-symbol').textContent = e.target.value;
       if (_ws && _ws.readyState === WebSocket.OPEN) {
         _ws.send(JSON.stringify({ cmd: 'set_symbol', symbol: e.target.value }));
       }
+      analyze(false);   // ← v3.1：切换品种立即自动分析，无需点击按钮
     });
 
     // 自动启动价格监控

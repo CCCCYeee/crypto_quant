@@ -154,30 +154,30 @@ const Backtest = (() => {
     if (!_equityChart) {
       _equityChart = LightweightCharts.createChart(el, {
         layout: {
-          background:  { color: '#090d13' },
-          textColor:   '#768390',
+          background:  { color: '#080806' },
+          textColor:   '#8a7a48',
           fontSize:    10,
           fontFamily:  "'Segoe UI','PingFang SC',system-ui,sans-serif",
         },
         grid: {
-          vertLines: { color: '#161b22' },
-          horzLines: { color: '#161b22' },
+          vertLines: { color: '#1a1600' },
+          horzLines: { color: '#1a1600' },
         },
         crosshair: { mode: 0 },
         timeScale: {
-          borderColor:    '#30363d',
+          borderColor:    '#2e2912',
           timeVisible:    true,
           secondsVisible: false,
         },
-        rightPriceScale: { borderColor: '#30363d' },
+        rightPriceScale: { borderColor: '#2e2912' },
         width:  el.clientWidth  || 600,
         height: 150,
       });
 
       _equitySeries = _equityChart.addAreaSeries({
-        lineColor:       '#388bfd',
-        topColor:        'rgba(56,139,253,0.25)',
-        bottomColor:     'rgba(56,139,253,0.02)',
+        lineColor:       '#c8a430',
+        topColor:        'rgba(200,164,48,0.25)',
+        bottomColor:     'rgba(200,164,48,0.02)',
         lineWidth:       2,
         priceLineVisible:   false,
         lastValueVisible:   true,

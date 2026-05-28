@@ -53,25 +53,25 @@ const Chart = (() => {
   // 最新一帧指标快照（供 hover-info 读取）
   let _lastIndicators = {};
 
-  // ── 图表统一配置 ──────────────────────────────────────────
+  // ── 图表统一配置（黑金主题）──────────────────────────────
   const BASE_OPTS = {
     layout: {
-      background:  { color: '#0d1117' },
-      textColor:   '#768390',
+      background:  { color: '#080806' },
+      textColor:   '#8a7a48',
       fontSize:    10,
       fontFamily:  "'Segoe UI','PingFang SC',system-ui,sans-serif",
     },
     grid: {
-      vertLines: { color: '#161b22' },
-      horzLines: { color: '#161b22' },
+      vertLines: { color: '#1a1600' },
+      horzLines: { color: '#1a1600' },
     },
     crosshair: {
       mode: 0,  // Normal
-      vertLine: { color: '#444d56', style: 3, width: 1, labelVisible: true },
-      horzLine: { color: '#444d56', style: 3, width: 1, labelVisible: true },
+      vertLine: { color: '#4a4020', style: 3, width: 1, labelVisible: true },
+      horzLine: { color: '#4a4020', style: 3, width: 1, labelVisible: true },
     },
     timeScale: {
-      borderColor:    '#30363d',
+      borderColor:    '#2e2912',
       timeVisible:    true,
       secondsVisible: false,
       rightOffset:    5,
@@ -80,23 +80,23 @@ const Chart = (() => {
       fixRightEdge:   false,
     },
     rightPriceScale: {
-      borderColor: '#30363d',
+      borderColor: '#2e2912',
       scaleMargins: { top: 0.05, bottom: 0.2 },
     },
     handleScale: { axisPressedMouseMove: { time: true, price: true } },
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true },
   };
 
-  // ── 颜色常量 ──────────────────────────────────────────────
+  // ── 颜色常量（黑金主题）──────────────────────────────────
   const C = {
-    up:    '#3fb950',  down:   '#f85149',
-    ma5:   '#e3b341',  ma20:   '#388bfd',   ma60:   '#a371f7',
-    ema12: '#3fb950',  ema26:  '#f85149',   ema50:  '#ff7b72',
-    bollU: '#6e7681',  bollM:  '#8b949e',   bollD:  '#6e7681',
-    vwap:  '#39c5cf',
-    dif:   '#388bfd',  dea:    '#e3b341',
-    sup:   '#3fb950',  res:    '#f85149',
-    entry: '#388bfd',  sl:     '#f85149',   tp:     '#3fb950',
+    up:    '#50c878',  down:   '#f86b6b',
+    ma5:   '#d4a020',  ma20:   '#c8a430',   ma60:   '#8a6030',
+    ema12: '#50c878',  ema26:  '#f86b6b',   ema50:  '#e8a860',
+    bollU: '#4a4020',  bollM:  '#7a6838',   bollD:  '#4a4020',
+    vwap:  '#d4a020',
+    dif:   '#c8a430',  dea:    '#d4a020',
+    sup:   '#50c878',  res:    '#f86b6b',
+    entry: '#c8a430',  sl:     '#f86b6b',   tp:     '#50c878',
   };
 
   // ═══════════════════════════════════════════════════════
@@ -157,7 +157,7 @@ const Chart = (() => {
         ...BASE_OPTS,
         width:  macdEl.clientWidth,
         height: macdEl.clientHeight || 110,
-        rightPriceScale: { borderColor: '#30363d', scaleMargins: { top: 0.1, bottom: 0.1 } },
+        rightPriceScale: { borderColor: '#2e2912', scaleMargins: { top: 0.1, bottom: 0.1 } },
       });
 
       _m.hist = _macd.addHistogramSeries({

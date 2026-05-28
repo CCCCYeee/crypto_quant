@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>加密货币量化分析系统 v2.0</title>
+<title>加密货币量化分析系统 v3.1 — 黑金版</title>
 
-<!-- TailwindCSS CDN（仅用于辅助布局，主题以自定义 CSS 为主）-->
+<!-- TailwindCSS CDN（仅辅助布局，主题以自定义 CSS 为主）-->
 <script src="https://cdn.tailwindcss.com"></script>
 
 <!-- lightweight-charts v4.1 -->
@@ -15,18 +15,30 @@
 /* ════ Reset & Base ════════════════════════════════════════════ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* ════ 黑金主题配色系统 ════════════════════════════════════════ */
 :root {
-  --bg:        #0d1117;
-  --panel:     #161b22;
-  --card:      #1c2128;
-  --border:    #30363d;
-  --text:      #cdd9e5;
-  --sub:       #768390;
-  --green:     #3fb950;
-  --red:       #f85149;
-  --blue:      #388bfd;
-  --orange:    #e3b341;
-  --cyan:      #39c5cf;
+  /* 背景层级（纯黑→暖黑）*/
+  --bg:        #080806;
+  --panel:     #0e0c09;
+  --card:      #141209;
+
+  /* 边框 */
+  --border:    #2e2912;
+
+  /* 文字 */
+  --text:      #e8d898;
+  --sub:       #8a7a48;
+
+  /* 语义色（保留绿涨红跌交易惯例）*/
+  --green:     #50c878;
+  --red:       #f86b6b;
+
+  /* 黄金主题色（替代原蓝色作为主色调）*/
+  --blue:      #c8a430;   /* 保留变量名供旧 JS 引用 */
+  --orange:    #d4a020;
+  --cyan:      #d4a020;
+
+  /* 布局尺寸 */
   --sidebar-w: 258px;
   --topbar-h:  50px;
   --panel-h:   270px;
@@ -41,12 +53,13 @@ html, body {
   overflow: hidden;
 }
 
-/* ════ Scrollbar ════════════════════════════════════════════════ */
+/* ════ 滚动条（金色系）════════════════════════════════════════ */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: var(--panel); }
-::-webkit-scrollbar-thumb { background: #444d56; border-radius: 3px; }
+::-webkit-scrollbar-thumb { background: #3a3218; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #5a4a20; }
 
-/* ════ Layout Root ═════════════════════════════════════════════ */
+/* ════ 布局根 ═══════════════════════════════════════════════ */
 #app {
   display: flex;
   height: 100vh;
@@ -54,7 +67,7 @@ html, body {
   overflow: hidden;
 }
 
-/* ════ Sidebar ══════════════════════════════════════════════════ */
+/* ════ 侧边栏 ═══════════════════════════════════════════════ */
 #sidebar {
   width: var(--sidebar-w);
   min-width: var(--sidebar-w);
@@ -71,9 +84,13 @@ html, body {
   padding: 14px 14px 12px;
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, #141209 0%, #0e0c09 100%);
 }
-.sb-logo-icon { font-size: 20px; }
-.sb-logo-title { font-size: 14px; font-weight: 700; color: var(--text); line-height: 1.2; }
+.sb-logo-icon  { font-size: 20px; }
+.sb-logo-title {
+  font-size: 14px; font-weight: 700; color: var(--blue); line-height: 1.2;
+  text-shadow: 0 0 12px rgba(200,164,48,0.4);
+}
 .sb-logo-sub   { font-size: 10px; color: var(--sub); }
 
 .sb-section { padding: 10px 14px 4px; }
@@ -82,14 +99,14 @@ html, body {
   letter-spacing: 0.8px; color: var(--sub); margin-bottom: 6px;
 }
 
-/* Form controls */
+/* 表单控件 */
 .form-select, .form-input {
   width: 100%; background: var(--card); border: 1px solid var(--border);
   border-radius: 6px; color: var(--text); padding: 6px 9px;
   font-size: 12px; outline: none; appearance: none; -webkit-appearance: none;
   transition: border-color 0.15s;
 }
-.form-select:focus, .form-input:focus { border-color: var(--blue); }
+.form-select:focus, .form-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(200,164,48,0.12); }
 .form-select option { background: var(--card); }
 
 .form-group { margin-bottom: 8px; }
@@ -108,9 +125,10 @@ input[type="range"]::-webkit-slider-track {
 input[type="range"]::-webkit-slider-thumb {
   appearance: none; width: 13px; height: 13px;
   background: var(--blue); border-radius: 50%; cursor: pointer;
+  box-shadow: 0 0 6px rgba(200,164,48,0.5);
 }
 
-/* Interval buttons */
+/* 周期按钮组 */
 .interval-grid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
 }
@@ -119,10 +137,13 @@ input[type="range"]::-webkit-slider-thumb {
   border-radius: 5px; background: var(--card); border: 1px solid var(--border);
   color: var(--sub); cursor: pointer; transition: all 0.15s;
 }
-.int-btn:hover { background: #2d333b; color: var(--text); }
-.int-btn.active { background: #1f3a63; border-color: var(--blue); color: #79b8ff; }
+.int-btn:hover { background: #1c1a0e; color: var(--text); }
+.int-btn.active {
+  background: #1e1800; border-color: var(--blue);
+  color: #e8c050; box-shadow: 0 0 6px rgba(200,164,48,0.2);
+}
 
-/* Toggle overlay buttons */
+/* 叠加层切换按钮 */
 .overlay-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 .ovl-btn {
   padding: 4px 9px; font-size: 11px; border-radius: 5px;
@@ -130,16 +151,17 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--sub); cursor: pointer; transition: all 0.15s;
 }
 .ovl-btn:hover { color: var(--text); }
-.ovl-btn.active { background: #162617; border-color: #3fb95088; color: var(--green); }
-.ovl-btn.active-macd  { background: #162030; border-color: #388bfd88; color: var(--blue); }
+.ovl-btn.active { background: #162617; border-color: #50c87888; color: var(--green); }
+.ovl-btn.active-macd  { background: #1e1800; border-color: #c8a43088; color: var(--blue); }
 
-/* Action buttons */
+/* 主操作按钮 */
 .btn-primary {
   width: 100%; padding: 9px; border-radius: 7px; font-size: 13px; font-weight: 700;
-  background: #1f3a63; border: 1px solid var(--blue); color: #79b8ff;
+  background: #1e1800; border: 1px solid var(--blue); color: #e8c050;
   cursor: pointer; transition: all 0.15s;
+  box-shadow: 0 0 8px rgba(200,164,48,0.15);
 }
-.btn-primary:hover { background: #2455a4; }
+.btn-primary:hover { background: #2a2200; box-shadow: 0 0 14px rgba(200,164,48,0.3); }
 .btn-primary:active { transform: scale(0.98); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -148,14 +170,14 @@ input[type="range"]::-webkit-slider-thumb {
   background: var(--card); border: 1px solid var(--border); color: var(--sub);
   cursor: pointer; transition: all 0.15s;
 }
-.btn-secondary:hover { background: #2d333b; color: var(--text); }
+.btn-secondary:hover { background: #1c1a0e; color: var(--text); border-color: #5a4a20; }
 
 .btn-monitor-on  { border-color: var(--green); color: var(--green); }
-.btn-monitor-off { border-color: #f85149aa; color: var(--red); }
+.btn-monitor-off { border-color: #f86b6b88; color: var(--red); }
 
 .sb-divider { height: 1px; background: var(--border); margin: 8px 14px; }
 
-/* Monitor */
+/* 监控状态指示 */
 .monitor-status {
   font-size: 11px; padding: 3px 0; display: flex; align-items: center; gap: 5px;
 }
@@ -173,7 +195,7 @@ input[type="range"]::-webkit-slider-thumb {
   border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
 }
 
-/* ════ Main Column ══════════════════════════════════════════════ */
+/* ════ 主区域布局 ═══════════════════════════════════════════ */
 #main {
   flex: 1;
   display: flex;
@@ -182,7 +204,7 @@ input[type="range"]::-webkit-slider-thumb {
   overflow: hidden;
 }
 
-/* ════ Top Bar ══════════════════════════════════════════════════ */
+/* ════ 顶部状态栏 ═══════════════════════════════════════════ */
 #topbar {
   height: var(--topbar-h);
   min-height: var(--topbar-h);
@@ -194,9 +216,10 @@ input[type="range"]::-webkit-slider-thumb {
   padding: 0 16px;
   overflow-x: auto;
   flex-shrink: 0;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.4);
 }
 
-.tb-symbol { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
+.tb-symbol { font-size: 15px; font-weight: 800; color: var(--blue); white-space: nowrap; }
 .tb-price  { font-size: 22px; font-weight: 900; white-space: nowrap; }
 .tb-change { font-size: 13px; font-weight: 600; white-space: nowrap; }
 
@@ -215,7 +238,7 @@ input[type="range"]::-webkit-slider-thumb {
 .tb-ts { font-size: 10px; color: var(--sub); }
 #ws-dot { font-size: 10px; }
 
-/* ════ Chart Area ═══════════════════════════════════════════════ */
+/* ════ 图表区域 ═════════════════════════════════════════════ */
 #chart-area {
   flex: 1;
   display: flex;
@@ -239,20 +262,21 @@ input[type="range"]::-webkit-slider-thumb {
 }
 #chart-macd.hidden { display: none; flex: 0; }
 
-/* Hover info overlay */
+/* 悬浮信息面板 */
 #hover-info {
   position: absolute; top: 8px; left: 8px; z-index: 10;
-  background: rgba(22, 27, 34, 0.88); border: 1px solid var(--border);
+  background: rgba(14,12,9,0.9); border: 1px solid var(--border);
   border-radius: 6px; padding: 6px 10px; font-size: 10px; line-height: 1.7;
   pointer-events: none; min-width: 160px;
   backdrop-filter: blur(4px);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.5);
 }
 #hover-info.hidden { display: none; }
 
-/* Loading overlay */
+/* 加载遮罩 */
 #loading {
   position: absolute; inset: 0;
-  background: rgba(13, 17, 23, 0.88);
+  background: rgba(8,8,6,0.88);
   display: none; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px;
   z-index: 50; backdrop-filter: blur(3px);
@@ -267,7 +291,7 @@ input[type="range"]::-webkit-slider-thumb {
 @keyframes spin { to { transform: rotate(360deg); } }
 .loading-text { font-size: 13px; color: var(--sub); }
 
-/* ════ Bottom Panel ═════════════════════════════════════════════ */
+/* ════ 底部面板 ══════════════════════════════════════════════ */
 #bottom-panel {
   height: var(--panel-h);
   min-height: var(--panel-h);
@@ -278,7 +302,7 @@ input[type="range"]::-webkit-slider-thumb {
   flex-shrink: 0;
 }
 
-/* Tabs */
+/* Tab 栏 */
 #tab-bar {
   display: flex; border-bottom: 1px solid var(--border);
   padding: 0 14px; overflow-x: auto; flex-shrink: 0;
@@ -294,7 +318,7 @@ input[type="range"]::-webkit-slider-thumb {
 .tab-btn:hover { color: var(--text); }
 .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
 
-/* Tab content area */
+/* Tab 内容区 */
 #tab-content {
   flex: 1; overflow-y: auto; overflow-x: hidden;
   padding: 10px 14px;
@@ -303,13 +327,15 @@ input[type="range"]::-webkit-slider-thumb {
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
 
-/* ════ Cards ════════════════════════════════════════════════════ */
+/* ════ 通用卡片 ══════════════════════════════════════════════ */
 .card-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .metric-card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: 7px; padding: 8px 11px; flex: 1; min-width: 90px;
+  transition: border-color 0.15s;
 }
+.metric-card:hover { border-color: #5a4a20; }
 .mc-label { font-size: 9px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
 .mc-value { font-size: 16px; font-weight: 700; }
 .mc-sub   { font-size: 10px; color: var(--sub); margin-top: 1px; }
@@ -319,27 +345,27 @@ input[type="range"]::-webkit-slider-thumb {
   display: inline-block; padding: 2px 7px; border-radius: 4px;
   font-size: 10px; margin: 2px; white-space: nowrap;
 }
-.badge-long  { background: #162617; color: #3fb950; border: 1px solid #3fb95040; }
-.badge-short { background: #2b1115; color: #f85149; border: 1px solid #f8514940; }
-.badge-warn  { background: #2b1d00; color: #e3b341; border: 1px solid #e3b34140; }
+.badge-long   { background: #162617; color: #50c878; border: 1px solid #50c87840; }
+.badge-short  { background: #2a0a08; color: #f86b6b; border: 1px solid #f86b6b40; }
+.badge-warn   { background: #221500; color: var(--orange); border: 1px solid #d4a02040; }
 .badge-neutral{ background: var(--card); color: var(--sub); border: 1px solid var(--border); }
 
-/* Signal score box */
+/* 信号评分框 */
 .score-box {
   border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 200px;
 }
-.score-box.long  { background: rgba(63,185,80,0.05); border: 1px solid rgba(63,185,80,0.3); }
-.score-box.short { background: rgba(248,81,73,0.05); border: 1px solid rgba(248,81,73,0.3); }
+.score-box.long  { background: rgba(80,200,120,0.05); border: 1px solid rgba(80,200,120,0.3); }
+.score-box.short { background: rgba(248,107,107,0.05); border: 1px solid rgba(248,107,107,0.3); }
 .score-num { font-size: 38px; font-weight: 900; line-height: 1; }
 .score-sub { font-size: 11px; color: var(--sub); margin-top: 2px; }
 .score-badges { margin-top: 6px; }
 
-/* Plan card */
+/* 交易计划卡片 */
 .plan-card {
   border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 210px;
 }
-.plan-card.long  { background: rgba(63,185,80,0.04); border: 1px solid rgba(63,185,80,0.25); }
-.plan-card.short { background: rgba(248,81,73,0.04); border: 1px solid rgba(248,81,73,0.25); }
+.plan-card.long  { background: rgba(80,200,120,0.04); border: 1px solid rgba(80,200,120,0.25); }
+.plan-card.short { background: rgba(248,107,107,0.04); border: 1px solid rgba(248,107,107,0.25); }
 .plan-head { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
 .plan-row {
   display: flex; justify-content: space-between; padding: 3px 0;
@@ -349,7 +375,7 @@ input[type="range"]::-webkit-slider-thumb {
 .plan-row .lbl { color: var(--sub); }
 .plan-row .val { font-weight: 600; }
 
-/* S/R small card */
+/* 支撑压力卡片 */
 .sr-card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: 8px; padding: 10px 12px; min-width: 150px;
@@ -360,12 +386,15 @@ input[type="range"]::-webkit-slider-thumb {
 }
 .sr-row:last-child { border-bottom: none; }
 
-/* Stoch model rows */
+/* 随机模型卡片 */
 .stoch-card {
   background: var(--card); border: 1px solid var(--border);
   border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 160px;
 }
-.stoch-head { font-size: 10px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+.stoch-head {
+  font-size: 10px; font-weight: 700; color: var(--sub);
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
+}
 .stoch-row {
   display: flex; justify-content: space-between; padding: 3px 0;
   font-size: 11px; border-bottom: 1px solid rgba(255,255,255,0.04);
@@ -380,11 +409,11 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .kelly-card {
-  background: rgba(56,139,253,0.05); border: 1px solid rgba(56,139,253,0.3);
+  background: rgba(200,164,48,0.05); border: 1px solid rgba(200,164,48,0.3);
   border-radius: 8px; padding: 10px 12px; flex: 1; min-width: 160px;
 }
 
-/* Grid table */
+/* 表格 */
 .grid-wrap { overflow-x: auto; }
 table.grid-table {
   width: 100%; border-collapse: collapse; font-size: 11px;
@@ -398,15 +427,15 @@ table.grid-table td {
   padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,0.03);
   white-space: nowrap;
 }
-table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
-.warn-cell { color: #e3b341; }
+table.grid-table tr:hover td { background: rgba(200,164,48,0.03); }
+.warn-cell { color: var(--orange); }
 
-/* Report */
+/* 报告 */
 .report-pre {
-  background: #090d13; border: 1px solid var(--border);
+  background: #060502; border: 1px solid var(--border);
   border-radius: 7px; padding: 12px; font-size: 11px;
   font-family: 'Cascadia Code', 'Consolas', 'Courier New', monospace;
-  color: #b3c2d1; white-space: pre-wrap; word-break: break-word;
+  color: #c8b880; white-space: pre-wrap; word-break: break-word;
   line-height: 1.6; max-height: 195px; overflow-y: auto;
 }
 .report-actions { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -415,27 +444,28 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   background: var(--card); border: 1px solid var(--border);
   color: var(--sub); cursor: pointer; transition: all 0.15s;
 }
-.report-btn:hover { color: var(--text); background: #2d333b; }
+.report-btn:hover { color: var(--text); background: #1c1a0e; border-color: #5a4a20; }
 
-/* Warning banner */
+/* 警告横幅 */
 .warn-banner {
-  background: #2b1d00; border: 1px solid #e3b34155;
+  background: #221500; border: 1px solid #d4a02055;
   border-radius: 6px; padding: 7px 12px; color: var(--orange);
   font-size: 11px; font-weight: 600; margin: 6px 0;
 }
 
-/* ════ Alert Popup ═══════════════════════════════════════════════ */
+/* ════ 价格预警弹窗 ══════════════════════════════════════════ */
 #alert-overlay {
   position: fixed; inset: 0; z-index: 9999;
-  background: rgba(0,0,0,0.72); backdrop-filter: blur(5px);
+  background: rgba(0,0,0,0.78); backdrop-filter: blur(5px);
   display: none; align-items: center; justify-content: center;
 }
 #alert-overlay.show { display: flex; }
 
 #alert-box {
-  background: var(--panel); border: 2px solid var(--orange);
+  background: var(--panel); border: 2px solid var(--blue);
   border-radius: 14px; padding: 28px 36px; max-width: 420px; width: 92%;
-  text-align: center; box-shadow: 0 0 40px rgba(227,179,65,0.2);
+  text-align: center;
+  box-shadow: 0 0 50px rgba(200,164,48,0.35), 0 0 100px rgba(200,164,48,0.1);
   animation: alertIn 0.25s cubic-bezier(0.34,1.56,0.64,1);
 }
 @keyframes alertIn {
@@ -443,17 +473,17 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   to   { transform: scale(1) translateY(0);      opacity: 1; }
 }
 .alert-icon  { font-size: 36px; margin-bottom: 10px; }
-.alert-title { font-size: 18px; font-weight: 800; color: var(--orange); margin-bottom: 8px; }
+.alert-title { font-size: 18px; font-weight: 800; color: var(--blue); margin-bottom: 8px; }
 .alert-body  { font-size: 14px; color: var(--text); margin-bottom: 20px; line-height: 1.5; }
 .alert-btns  { display: flex; gap: 12px; justify-content: center; }
 .alert-btn-dismiss {
   padding: 9px 24px; border-radius: 7px; font-size: 13px; font-weight: 600;
-  background: #1f3a63; border: 1px solid var(--blue); color: #79b8ff;
+  background: #1e1800; border: 1px solid var(--blue); color: #e8c050;
   cursor: pointer; transition: all 0.15s;
 }
-.alert-btn-dismiss:hover { background: #2455a4; }
+.alert-btn-dismiss:hover { background: #2a2200; box-shadow: 0 0 12px rgba(200,164,48,0.3); }
 
-/* ════ Alert Toggle Switch (v2.1) ═══════════════════════════════ */
+/* ════ 预警开关（v2.1）══════════════════════════════════════ */
 .toggle-wrap {
   display: flex; align-items: center; justify-content: space-between;
   margin: 5px 0 2px;
@@ -474,7 +504,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   width: 14px; height: 14px; left: 3px; bottom: 3px;
   background: var(--sub); border-radius: 50%; transition: transform 0.2s, background 0.2s;
 }
-.toggle-switch input:checked + .toggle-slider { background: #1a4731; border: 1px solid var(--green); }
+.toggle-switch input:checked + .toggle-slider { background: #1a2010; border: 1px solid var(--green); }
 .toggle-switch input:checked + .toggle-slider::before {
   transform: translateX(18px); background: var(--green);
 }
@@ -482,7 +512,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   font-size: 10px; margin-bottom: 4px; min-height: 14px;
 }
 
-/* ════ Backtest Panel (v3.0) ════════════════════════════════════ */
+/* ════ 回测面板（v3.0）══════════════════════════════════════ */
 .bt-controls {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;
   padding: 4px 0 6px;
@@ -506,10 +536,11 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 
 .btn-bt-run {
   padding: 6px 16px; border-radius: 6px; font-size: 12px; font-weight: 700;
-  background: #1a2d1a; border: 1px solid var(--green); color: var(--green);
+  background: #1e1800; border: 1px solid var(--blue); color: #e8c050;
   cursor: pointer; transition: all 0.15s;
+  box-shadow: 0 0 6px rgba(200,164,48,0.1);
 }
-.btn-bt-run:hover    { background: #243824; }
+.btn-bt-run:hover    { background: #2a2200; box-shadow: 0 0 10px rgba(200,164,48,0.25); }
 .btn-bt-run:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .btn-bt-clear {
@@ -517,7 +548,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   background: var(--card); border: 1px solid var(--border); color: var(--sub);
   cursor: pointer; transition: all 0.15s;
 }
-.btn-bt-clear:hover { color: var(--text); background: #2d333b; }
+.btn-bt-clear:hover { color: var(--text); background: #1c1a0e; }
 
 #bt-equity-wrap {
   border: 1px solid var(--border); border-radius: 6px;
@@ -526,7 +557,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 #bt-equity-label {
   position: absolute; top: 4px; left: 8px; z-index: 5;
   font-size: 9px; color: var(--sub); pointer-events: none;
-  background: rgba(9,13,19,0.6); padding: 1px 4px; border-radius: 3px;
+  background: rgba(8,8,6,0.6); padding: 1px 4px; border-radius: 3px;
 }
 #bt-equity-chart { width: 100%; height: 150px; }
 
@@ -534,7 +565,267 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   font-size: 12px; color: var(--sub); padding: 8px 0;
 }
 
-/* ════ Utility ══════════════════════════════════════════════════ */
+/* ════ 通用模态基础 ══════════════════════════════════════════ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 8000;
+  background: rgba(0,0,0,0.85); backdrop-filter: blur(6px);
+  display: none; align-items: center; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+
+.modal-close-btn {
+  background: none; border: none; color: var(--sub); font-size: 18px;
+  cursor: pointer; padding: 2px 7px; border-radius: 4px; transition: all 0.15s;
+  line-height: 1;
+}
+.modal-close-btn:hover { color: var(--red); background: rgba(248,107,107,0.1); }
+
+/* ════ 策略详情模态 ══════════════════════════════════════════ */
+#strategy-detail-overlay {
+  position: fixed; inset: 0; z-index: 8000;
+  background: rgba(0,0,0,0.88); backdrop-filter: blur(6px);
+  display: none; align-items: center; justify-content: center;
+}
+#strategy-detail-overlay.show { display: flex; }
+
+#sd-modal {
+  background: var(--panel); border: 1px solid var(--blue);
+  border-radius: 12px; width: min(94vw, 960px); max-height: 88vh;
+  display: flex; flex-direction: column;
+  box-shadow: 0 0 60px rgba(200,164,48,0.25), 0 0 120px rgba(200,164,48,0.08);
+}
+.sd-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 22px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.sd-header-title {
+  font-size: 14px; font-weight: 800; color: var(--blue);
+  display: flex; align-items: center; gap: 10px;
+}
+.sd-total-badge {
+  background: var(--blue); color: #080806;
+  border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 900;
+}
+.sd-body {
+  padding: 16px 22px; overflow-y: auto; flex: 1;
+}
+.sd-desc {
+  font-size: 12px; color: var(--sub); margin-bottom: 14px;
+  background: rgba(200,164,48,0.06); border: 1px solid rgba(200,164,48,0.2);
+  border-radius: 6px; padding: 10px 14px; line-height: 1.8;
+}
+.sd-table { width: 100%; border-collapse: collapse; }
+.sd-table th {
+  background: var(--card); color: var(--blue); font-weight: 700;
+  padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--border);
+  font-size: 11px; letter-spacing: 0.3px;
+}
+.sd-table td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.sd-table tr:hover td { background: rgba(200,164,48,0.04); }
+
+/* ════ 策略方案管理器 ═══════════════════════════════════════ */
+#scheme-manager-overlay {
+  position: fixed; inset: 0; z-index: 8000;
+  background: rgba(0,0,0,0.92); backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center;
+}
+#scheme-manager-overlay.show { display: flex; }
+
+#sm-modal {
+  background: var(--panel); border: 1px solid var(--blue);
+  border-radius: 12px; width: min(96vw, 1080px); height: min(88vh, 700px);
+  display: flex; flex-direction: column;
+  box-shadow: 0 0 60px rgba(200,164,48,0.25);
+}
+.sm-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 22px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  font-size: 14px; font-weight: 800; color: var(--blue);
+}
+.sm-body {
+  display: flex; flex: 1; min-height: 0;
+}
+
+/* 方案列表侧栏 */
+.sm-sidebar {
+  width: 180px; min-width: 180px; border-right: 1px solid var(--border);
+  padding: 12px; overflow-y: auto; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.sm-sidebar-head {
+  font-size: 10px; font-weight: 700; color: var(--sub);
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.sm-scheme-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 7px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid transparent; transition: all 0.15s; font-size: 12px;
+}
+.sm-scheme-item:hover { background: var(--card); border-color: var(--border); }
+.sm-scheme-item.active {
+  background: rgba(200,164,48,0.1); border-color: rgba(200,164,48,0.4);
+  color: var(--blue);
+}
+.sm-scheme-name-txt { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-scheme-del { color: var(--sub); font-size: 11px; cursor: pointer; padding: 0 2px; flex-shrink: 0; }
+.sm-scheme-del:hover { color: var(--red); }
+.sm-btn-new {
+  padding: 7px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  background: var(--card); border: 1px solid var(--border); color: var(--sub);
+  cursor: pointer; transition: all 0.15s; text-align: center;
+}
+.sm-btn-new:hover { border-color: var(--blue); color: var(--blue); }
+
+/* 方案主体 */
+.sm-main {
+  flex: 1; display: flex; flex-direction: column;
+  padding: 12px 16px; min-width: 0;
+}
+.sm-name-row {
+  display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-shrink: 0;
+}
+.sm-name-input {
+  flex: 1; background: var(--card); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 12px; outline: none;
+}
+.sm-name-input:focus { border-color: var(--blue); }
+.sm-btn-save {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  background: var(--card); border: 1px solid var(--blue); color: var(--blue);
+  cursor: pointer; transition: all 0.15s;
+}
+.sm-btn-save:hover { background: rgba(200,164,48,0.1); }
+.sm-btn-apply {
+  padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  background: #1e1800; border: 1px solid var(--blue); color: #e8c050;
+  cursor: pointer; transition: all 0.15s;
+}
+.sm-btn-apply:hover { background: #2a2200; box-shadow: 0 0 10px rgba(200,164,48,0.2); }
+
+/* 拖拽区域 */
+.sm-zones {
+  display: flex; gap: 12px; flex: 1; min-height: 0;
+}
+.sm-zone {
+  flex: 1; display: flex; flex-direction: column; min-width: 0;
+}
+.sm-zone-head {
+  font-size: 11px; font-weight: 700; color: var(--sub);
+  padding: 6px 8px; border-bottom: 1px solid var(--border);
+  flex-shrink: 0; text-transform: uppercase; letter-spacing: 0.4px;
+  display: flex; align-items: baseline; gap: 6px;
+}
+.sm-zone-hint { font-size: 10px; color: #5a4a20; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.sm-drop-zone {
+  flex: 1; overflow-y: auto; padding: 6px;
+  border: 1px solid var(--border); border-radius: 0 0 6px 6px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.sm-drop-zone.drag-over {
+  border-color: var(--blue);
+  background: rgba(200,164,48,0.05);
+  box-shadow: inset 0 0 20px rgba(200,164,48,0.04);
+}
+
+/* 分类标签 */
+.sm-cat-label {
+  font-size: 10px; color: var(--sub); text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 6px 4px 2px; margin-top: 6px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+}
+.sm-cat-label:first-child { margin-top: 0; border-top: none; }
+
+/* 候选指标卡片 */
+.sm-ind-card {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 5px; padding: 5px 8px; margin-bottom: 3px;
+  cursor: grab; transition: all 0.15s;
+}
+.sm-ind-card:hover { border-color: #5a4a20; }
+.sm-ind-card:active { cursor: grabbing; }
+.sm-ind-card.dragging { opacity: 0.35; transform: rotate(1deg); }
+
+.sm-ind-name { font-size: 12px; font-weight: 700; color: var(--text); min-width: 42px; }
+.sm-ind-lbl  { font-size: 10px; color: var(--sub); flex: 1; line-height: 1.3; }
+.sm-ind-plus {
+  color: var(--blue); font-size: 15px; cursor: pointer; padding: 0 3px;
+  line-height: 1; opacity: 0.7; flex-shrink: 0;
+}
+.sm-ind-plus:hover { opacity: 1; transform: scale(1.2); }
+
+/* 已选指标卡片 */
+.sm-sel-card {
+  background: rgba(200,164,48,0.06); border: 1px solid rgba(200,164,48,0.25);
+  border-radius: 5px; padding: 7px 9px; margin-bottom: 5px;
+  cursor: grab; transition: all 0.15s; position: relative;
+}
+.sm-sel-card:hover { border-color: var(--blue); box-shadow: 0 0 8px rgba(200,164,48,0.12); }
+.sm-sel-card:active { cursor: grabbing; }
+.sm-sel-card.dragging { opacity: 0.35; transform: rotate(-1deg); }
+.sm-sel-card.sm-editable { cursor: grab; }
+.sm-sel-row {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px;
+}
+.sm-sel-rm { color: var(--sub); font-size: 11px; cursor: pointer; }
+.sm-sel-rm:hover { color: var(--red); }
+.sm-ind-params {
+  font-size: 10px; color: var(--sub); margin-top: 3px; line-height: 1.5;
+}
+.sm-edit-hint {
+  font-size: 9px; color: rgba(200,164,48,0.5); margin-top: 3px;
+}
+
+/* ════ 参数编辑器 ════════════════════════════════════════════ */
+#param-editor-overlay {
+  position: fixed; inset: 0; z-index: 9100;
+  background: rgba(0,0,0,0.75); display: none;
+  align-items: center; justify-content: center;
+}
+#param-editor-overlay.show { display: flex; }
+
+#pe-modal {
+  background: var(--panel); border: 1px solid var(--blue);
+  border-radius: 10px; padding: 22px 26px; min-width: 300px; max-width: 420px; width: 90%;
+  box-shadow: 0 0 40px rgba(200,164,48,0.25);
+  animation: alertIn 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+.pe-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 18px;
+}
+#pe-title { font-size: 13px; font-weight: 800; color: var(--blue); }
+.pe-input {
+  width: 100%; background: var(--card); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 10px; border-radius: 5px;
+  font-size: 12px; outline: none;
+}
+.pe-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(200,164,48,0.12); }
+.pe-actions { display: flex; gap: 8px; margin-top: 16px; }
+.pe-btn-confirm {
+  padding: 7px 20px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  background: rgba(200,164,48,0.15); border: 1px solid var(--blue); color: var(--blue);
+  cursor: pointer; transition: all 0.15s;
+}
+.pe-btn-confirm:hover { background: rgba(200,164,48,0.3); }
+.pe-btn-cancel {
+  padding: 7px 16px; border-radius: 6px; font-size: 12px;
+  background: var(--card); border: 1px solid var(--border); color: var(--sub);
+  cursor: pointer; transition: all 0.15s;
+}
+.pe-btn-cancel:hover { color: var(--text); background: #1c1a0e; }
+
+/* ════ Toast 通知 ════════════════════════════════════════════ */
+#sm-toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+  background: rgba(200,164,48,0.92); color: #080806;
+  padding: 9px 20px; border-radius: 20px; font-size: 12px; font-weight: 700;
+  opacity: 0; transition: opacity 0.3s; z-index: 9999; pointer-events: none;
+  white-space: nowrap; box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+#sm-toast.show { opacity: 1; }
+
+/* ════ 工具类 ════════════════════════════════════════════════ */
 .text-green  { color: var(--green); }
 .text-red    { color: var(--red); }
 .text-blue   { color: var(--blue); }
@@ -543,25 +834,25 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 .text-sub    { color: var(--sub); }
 
 .divider { height: 1px; background: var(--border); margin: 8px 0; }
-
 .section-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
 </style>
 </head>
 <body>
 <div id="app">
 
-<!-- ═══════════════════════ SIDEBAR ═══════════════════════ -->
+<!-- ═══════════════════════ SIDEBAR ═══════════════════════════ -->
 <aside id="sidebar">
+
   <!-- Logo -->
   <div class="sb-logo">
-    <span class="sb-logo-icon">📊</span>
+    <span class="sb-logo-icon">⚡</span>
     <div>
       <div class="sb-logo-title">量化分析系统</div>
-      <div class="sb-logo-sub">Crypto Quant Pro v2.0</div>
+      <div class="sb-logo-sub">Crypto Quant Pro v3.1 · 黑金版</div>
     </div>
   </div>
 
-  <!-- Symbol -->
+  <!-- 交易标的 -->
   <div class="sb-section">
     <div class="sb-label">交易标的</div>
     <div class="form-group">
@@ -580,7 +871,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
     </div>
   </div>
 
-  <!-- Interval -->
+  <!-- K线周期 -->
   <div class="sb-section">
     <div class="sb-label">K 线周期</div>
     <div class="interval-grid">
@@ -597,7 +888,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 
   <div class="sb-divider"></div>
 
-  <!-- Capital params -->
+  <!-- 交易参数 -->
   <div class="sb-section">
     <div class="sb-label">交易参数</div>
     <div class="form-group">
@@ -625,7 +916,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 
   <div class="sb-divider"></div>
 
-  <!-- Chart overlays -->
+  <!-- 图表叠加层 -->
   <div class="sb-section">
     <div class="sb-label">图表叠加层</div>
     <div class="overlay-grid">
@@ -639,17 +930,20 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 
   <div class="sb-divider"></div>
 
-  <!-- Actions -->
+  <!-- 操作按钮区 -->
   <div class="sb-section">
     <div style="display:flex; flex-direction:column; gap:7px;">
       <button class="btn-primary"   id="btn-analyze">🔍 全面分析 &amp; 生成计划</button>
       <button class="btn-secondary" id="btn-refresh">🔄 刷新数据</button>
+      <!-- v3.1 新增：策略功能入口 -->
+      <button class="btn-secondary" id="btn-view-strategy">📋 查看交易策略详情</button>
+      <button class="btn-secondary" id="btn-scheme-manager">🔧 策略方案管理</button>
     </div>
   </div>
 
   <div class="sb-divider"></div>
 
-  <!-- Price monitor -->
+  <!-- 价格监控 -->
   <div class="sb-section">
     <div class="sb-label">价格监控</div>
     <div class="monitor-status" id="monitor-status">
@@ -660,7 +954,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
       <button class="btn-secondary" id="btn-monitor">📡 开启价格监控</button>
     </div>
 
-    <!-- v2.1 价格预警开关 ────────────────────────────── -->
+    <!-- v2.1 价格预警开关 -->
     <div class="toggle-wrap">
       <span class="toggle-label-text">🔔 价格预警</span>
       <label class="toggle-switch" title="开启/关闭价格入场区间弹窗提醒">
@@ -669,61 +963,58 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
       </label>
     </div>
     <div id="alert-status-text"></div>
-    <!-- ────────────────────────────────────────────── -->
 
     <div id="alert-list" style="max-height:72px; overflow-y:auto;"></div>
   </div>
 
-  <!-- Footer -->
+  <!-- 底部版权提示 -->
   <div style="margin-top:auto; padding:8px 14px 0;">
-    <div style="font-size:10px; color:#3d4552; line-height:1.8;">
+    <div style="font-size:10px; color:#4a4020; line-height:1.8;">
       ⚠️ 仅供技术参考，不构成投资建议<br>
       加密货币交易风险极高，请严格执行止损
     </div>
-    <div id="last-update" style="font-size:10px; color:#3d4552; margin-top:4px;"></div>
+    <div id="last-update" style="font-size:10px; color:#4a4020; margin-top:4px;"></div>
   </div>
-</aside>
 
-<!-- ═══════════════════════ MAIN ════════════════════════════ -->
+</aside><!-- #sidebar -->
+
+<!-- ═══════════════════════ MAIN ══════════════════════════════ -->
 <main id="main">
 
-  <!-- TOP BAR -->
+  <!-- 顶部状态栏 -->
   <header id="topbar">
     <span class="tb-symbol" id="tb-symbol">BTCUSDT</span>
-    <span class="tb-price"  id="tb-price" style="color:#cdd9e5;">--</span>
+    <span class="tb-price"  id="tb-price" style="color:var(--text);">--</span>
     <span class="tb-change" id="tb-change">--</span>
     <div class="tb-divider"></div>
-    <!-- Dynamic market metrics -->
     <div id="tb-metrics" style="display:flex; align-items:center; gap:16px; flex-wrap:nowrap; overflow:hidden;">
-      <!-- filled by JS -->
+      <!-- JS 动态填充 -->
     </div>
-    <!-- Right side -->
     <div class="tb-right">
       <span id="ws-dot">⚫</span>
       <span class="tb-ts" id="update-ts">--</span>
     </div>
   </header>
 
-  <!-- CHART AREA -->
+  <!-- 图表区域 -->
   <div id="chart-area">
     <div id="chart-main">
-      <!-- Hover info overlay -->
       <div id="hover-info" class="hidden">
         <div id="hover-content"></div>
       </div>
     </div>
     <div id="chart-macd"></div>
 
-    <!-- Loading overlay -->
+    <!-- 加载遮罩 -->
     <div id="loading">
       <div class="spinner"></div>
       <div class="loading-text" id="loading-text">正在获取行情数据…</div>
     </div>
   </div>
 
-  <!-- BOTTOM PANEL -->
+  <!-- 底部面板 -->
   <div id="bottom-panel">
-    <!-- Tab bar -->
+    <!-- Tab 栏 -->
     <div id="tab-bar">
       <button class="tab-btn active" data-tab="sentiment">📡 市场情绪</button>
       <button class="tab-btn"        data-tab="signal">🎯 信号评分</button>
@@ -734,7 +1025,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
       <button class="tab-btn"        data-tab="backtest">📊 策略回测</button>
     </div>
 
-    <!-- Tab content -->
+    <!-- Tab 内容区 -->
     <div id="tab-content">
 
       <!-- ① 市场情绪 -->
@@ -842,7 +1133,7 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
 </main><!-- #main -->
 </div><!-- #app -->
 
-<!-- ═════════════════════ ALERT POPUP ════════════════════════ -->
+<!-- ═══════════════════════════ 价格预警弹窗 ═══════════════════════════ -->
 <div id="alert-overlay">
   <div id="alert-box">
     <div class="alert-icon">🔔</div>
@@ -854,8 +1145,136 @@ table.grid-table tr:hover td { background: rgba(255,255,255,0.02); }
   </div>
 </div>
 
+<!-- ═══════════════════════════ 策略详情模态 ═══════════════════════════ -->
+<div id="strategy-detail-overlay">
+  <div id="sd-modal">
+    <!-- 头部 -->
+    <div class="sd-header">
+      <div class="sd-header-title">
+        🎯 多指标共振策略详情（14维信号评分体系）
+        <span class="sd-total-badge">满分 <span id="sd-total">14</span> 分</span>
+      </div>
+      <button class="modal-close-btn" id="btn-close-sd" title="关闭">✕</button>
+    </div>
+    <!-- 正文 -->
+    <div class="sd-body">
+      <div class="sd-desc">
+        📌 多空评分独立计算，满分 14 分。<br>
+        触发条件：得分 ≥ 阈值（默认 6 分）且 <strong style="color:var(--blue);">高于对方得分</strong> 才开仓。<br>
+        各维度同时满足 → 信号共振越强 → 策略胜率越高。
+      </div>
+      <div class="grid-wrap">
+        <table class="sd-table">
+          <thead>
+            <tr>
+              <th style="width:160px;">评分维度</th>
+              <th style="width:60px;text-align:center;">最高分</th>
+              <th>多头触发条件 ↑</th>
+              <th>空头触发条件 ↓</th>
+              <th style="min-width:160px;">策略说明</th>
+            </tr>
+          </thead>
+          <tbody id="sd-tbody">
+            <!-- JS 动态填充 -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ 策略方案管理器 ══════════════════════════ -->
+<div id="scheme-manager-overlay">
+  <div id="sm-modal">
+    <!-- 头部 -->
+    <div class="sm-header">
+      <span>🔧 策略方案管理 — 拖拽配置指标组合</span>
+      <button class="modal-close-btn" id="btn-close-sm" title="关闭">✕</button>
+    </div>
+    <!-- 主体 -->
+    <div class="sm-body">
+
+      <!-- 左侧：已保存方案列表 -->
+      <div class="sm-sidebar">
+        <div class="sm-sidebar-head">已保存方案</div>
+        <div id="sm-scheme-list">
+          <!-- JS 动态填充 -->
+        </div>
+        <button class="sm-btn-new" id="btn-new-scheme">＋ 新建方案</button>
+      </div>
+
+      <!-- 右侧：方案编辑区 -->
+      <div class="sm-main">
+        <!-- 方案名称 + 操作按钮 -->
+        <div class="sm-name-row">
+          <input id="sm-scheme-name" type="text" class="sm-name-input" placeholder="输入方案名称…">
+          <button class="sm-btn-save"  id="btn-save-scheme">💾 保存</button>
+          <button class="sm-btn-apply" id="btn-apply-scheme">▶ 应用到回测</button>
+        </div>
+
+        <!-- 拖拽区域 -->
+        <div class="sm-zones">
+
+          <!-- 候选指标区 -->
+          <div class="sm-zone">
+            <div class="sm-zone-head">
+              📦 候选指标区
+              <span class="sm-zone-hint">拖拽到右侧 或 点击「＋」添加</span>
+            </div>
+            <div id="sm-candidates" class="sm-drop-zone"
+                 ondragover="StrategyManager._onDragOver(event,'candidates')"
+                 ondragleave="StrategyManager._onDragLeave('candidates')"
+                 ondrop="StrategyManager._onDrop(event,'candidates')">
+              <!-- JS 动态填充 -->
+            </div>
+          </div>
+
+          <!-- 已选方案区 -->
+          <div class="sm-zone">
+            <div class="sm-zone-head">
+              ✅ 已选方案指标区
+              <span class="sm-zone-hint">拖回左侧移除 · 双击编辑参数</span>
+            </div>
+            <div id="sm-selected" class="sm-drop-zone"
+                 ondragover="StrategyManager._onDragOver(event,'selected')"
+                 ondragleave="StrategyManager._onDragLeave('selected')"
+                 ondrop="StrategyManager._onDrop(event,'selected')">
+              <!-- JS 动态填充 -->
+            </div>
+          </div>
+
+        </div><!-- .sm-zones -->
+      </div><!-- .sm-main -->
+
+    </div><!-- .sm-body -->
+  </div><!-- #sm-modal -->
+</div><!-- #scheme-manager-overlay -->
+
+<!-- ═══════════════════════════ 参数编辑器 ══════════════════════════════ -->
+<div id="param-editor-overlay">
+  <div id="pe-modal">
+    <div class="pe-header">
+      <span id="pe-title">指标参数设置</span>
+      <button class="modal-close-btn" id="btn-close-pe" title="关闭">✕</button>
+    </div>
+    <div id="pe-form">
+      <!-- JS 动态填充 -->
+    </div>
+    <div class="pe-actions">
+      <button class="pe-btn-confirm" id="pe-confirm">✓ 确认保存</button>
+      <button class="pe-btn-cancel"  id="btn-close-pe2" onclick="StrategyManager.hideParamEditor()">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ Toast ═══════════════════════════════════ -->
+<div id="sm-toast"></div>
+
+<!-- ═══════════════════════════ Scripts ═════════════════════════════════ -->
 <script src="/static/js/chart.js"></script>
 <script src="/static/js/app.js"></script>
 <script src="/static/js/backtest.js"></script>
+<script src="/static/js/strategy-manager.js"></script>
+
 </body>
 </html>
