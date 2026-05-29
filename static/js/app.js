@@ -19,6 +19,25 @@ const App = (() => {
   let _wsActive  = false;
   let _alertQueue = [];   // 待展示的入场提醒队列
 
+  // ── v3.3 K线数量配置（与 data_fetcher.py INTERVAL_LIMIT_CONFIG 保持一致）
+  // 前端直接使用本地配置表，避免每次周期切换都发起 HTTP 请求
+  const _INTERVAL_LIMIT_CFG = {
+    '1d':  { default: 5000, max: 10000 },
+    '3d':  { default: 2000, max: 5000  },
+    '1w':  { default: 1000, max: 3000  },
+    '12h': { default: 2000, max: 5000  },
+    '6h':  { default: 2000, max: 5000  },
+    '4h':  { default: 2000, max: 5000  },
+    '2h':  { default: 2000, max: 5000  },
+    '1h':  { default: 2000, max: 5000  },
+    '30m': { default: 1500, max: 5000  },
+    '15m': { default: 1000, max: 3000  },
+    '5m':  { default: 500,  max: 2000  },
+    '3m':  { default: 500,  max: 2000  },
+    '1m':  { default: 300,  max: 2000  },
+  };
+  const _DEFAULT_LIMIT_CFG = { default: 300, max: 5000 };
+
   // ── v2.1 告警开关 & 防抖控制 ───────────────────────────
   // localStorage 持久化 key（刷新后保留用户设置）
   const _ALERT_STORAGE_KEY = 'qs_alert_enabled';
@@ -42,8 +61,46 @@ const App = (() => {
     const funds    = parseFloat(document.getElementById('total-funds').value) || 10000;
     const lev      = parseFloat(document.getElementById('leverage').value) || 5;
     const riskPct  = parseFloat(document.getElementById('risk-pct').value) / 100 || 0.02;
-    const limit    = parseInt(document.getElementById('limit-select').value) || 300;
+    // v3.3：支持自定义 limit（选 "0" 时读取自定义输入框）
+    const limitSel = document.getElementById('limit-select').value;
+    const limit = limitSel === '0'
+      ? (parseInt(document.getElementById('limit-custom-input')?.value) || 300)
+      : (parseInt(limitSel) || 300);
     return { symbol, interval, total_funds: funds, leverage: lev, risk_pct: riskPct, limit };
+  }
+
+  // ── v3.3 根据周期更新 K线根数提示与默认值 ─────────────────
+  function _updateLimitDefaults(interval) {
+    const cfg     = _INTERVAL_LIMIT_CFG[interval] || _DEFAULT_LIMIT_CFG;
+    const hintEl  = document.getElementById('limit-max-hint');
+    const selEl   = document.getElementById('limit-select');
+    const customEl = document.getElementById('limit-custom-input');
+
+    // 更新提示文字
+    if (hintEl) {
+      hintEl.textContent = `（最大 ${cfg.max.toLocaleString()} 根）`;
+    }
+
+    // 更新自定义输入框的 max 属性
+    if (customEl) {
+      customEl.max = cfg.max;
+      if (parseInt(customEl.value) > cfg.max) {
+        customEl.value = cfg.max;
+        const hint2 = document.getElementById('limit-custom-hint');
+        if (hint2) hint2.textContent = `⚠️ 已自动调整为当前周期上限 ${cfg.max}`;
+      }
+    }
+
+    // 若当前选中的预设值超出该周期上限，切换到该周期默认值
+    if (selEl && selEl.value !== '0') {
+      const cur = parseInt(selEl.value);
+      if (cur > cfg.max) {
+        // 找到最近不超过 max 的选项
+        const opts = Array.from(selEl.options).filter(o => o.value !== '0');
+        const best = opts.filter(o => parseInt(o.value) <= cfg.max).pop();
+        if (best) selEl.value = best.value;
+      }
+    }
   }
 
   // ── 辅助：格式化价格 ─────────────────────────────────
@@ -809,12 +866,43 @@ const App = (() => {
     // 绑定叠加层按钮
     _bindOverlayButtons();
 
-    // 周期按钮
+    // 周期按钮 + v3.3：切换周期时同步更新 K线根数提示
     document.querySelectorAll('.int-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.int-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
+        _updateLimitDefaults(btn.dataset.interval);  // 同步上限提示
       });
+    });
+
+    // v3.3：K线根数选择器 — "自定义" 时显示自定义输入框
+    document.getElementById('limit-select')?.addEventListener('change', (e) => {
+      const wrap = document.getElementById('limit-custom-wrap');
+      if (wrap) wrap.style.display = e.target.value === '0' ? '' : 'none';
+    });
+
+    // v3.3：自定义输入框 — 输入时实时验证上限
+    document.getElementById('limit-custom-input')?.addEventListener('input', (e) => {
+      const interval = document.querySelector('.int-btn.active')?.dataset.interval || '1h';
+      const cfg      = _INTERVAL_LIMIT_CFG[interval] || _DEFAULT_LIMIT_CFG;
+      const val      = parseInt(e.target.value) || 0;
+      const hint     = document.getElementById('limit-custom-hint');
+      if (hint) {
+        if (val > cfg.max) {
+          hint.textContent = `⚠️ 超出上限，将自动截断为 ${cfg.max}`;
+          hint.style.color = 'var(--orange)';
+        } else if (val < 100) {
+          hint.textContent = '⚠️ 至少输入 100';
+          hint.style.color = 'var(--orange)';
+        } else {
+          // 大批量提示预计请求次数
+          const batches = Math.ceil(val / 1000);
+          hint.textContent = batches > 1
+            ? `📡 将分 ${batches} 批请求 API，约需 ${batches * 2}~${batches * 4} 秒`
+            : '✅';
+          hint.style.color = batches > 1 ? 'var(--sub)' : 'var(--green)';
+        }
+      }
     });
 
     // 风险滑块同步标签
@@ -862,6 +950,10 @@ const App = (() => {
       }
       analyze(false);   // ← v3.1：切换品种立即自动分析，无需点击按钮
     });
+
+    // v3.3：初始化周期 limit 提示（以当前激活的周期为准）
+    const initInterval = document.querySelector('.int-btn.active')?.dataset.interval || '1h';
+    _updateLimitDefaults(initInterval);
 
     // 自动启动价格监控
     startMonitor();

@@ -8,17 +8,69 @@ data_fetcher.py — 加密货币市场数据获取模块
   K线 / 价格 / 资金费率 → Binance Futures 公开接口
   恐慌贪婪指数          → alternative.me 公开接口
   多空比                → Binance Futures 公开接口
+
+v3.3 新增：
+  ① 分批次 K线请求（>1000根时自动分批，逐页向历史回溯）
+  ② 历史 K线内存缓存（TTL=300s，避免大批量重复拉取）
+  ③ 各周期最大/默认根数配置表（供前端动态提示）
 """
 
+import time
 import requests
 import pandas as pd
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Dict, Any
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, Any, Optional
 
 # ─── API 基础地址 ───────────────────────────────────────────────
 FUTURES_BASE = "https://fapi.binance.com"
 FNG_URL      = "https://api.alternative.me/fng/?limit=1"
 TIMEOUT      = 12   # 请求超时（秒）；12s 适合国内网络环境
+
+# ─── 批量拉取参数 ────────────────────────────────────────────────
+# Binance 官方单次最多 1500，保留500缓冲，每批固定 1000 根
+BINANCE_KLINE_BATCH_SIZE = 1000
+
+# ─── 各周期 K线根数配置（default=推荐默认，max=支持上限）────────
+INTERVAL_LIMIT_CONFIG: Dict[str, Dict[str, int]] = {
+    # 日线/周线：单根跨度大，需要更多根覆盖足够历史深度
+    "1d":  {"default": 5000, "max": 10000},
+    "3d":  {"default": 2000, "max": 5000},
+    "1w":  {"default": 1000, "max": 3000},
+    # 多小时线
+    "12h": {"default": 2000, "max": 5000},
+    "6h":  {"default": 2000, "max": 5000},
+    "4h":  {"default": 2000, "max": 5000},
+    "2h":  {"default": 2000, "max": 5000},
+    "1h":  {"default": 2000, "max": 5000},
+    # 分钟线：数据量大，默认量相对保守
+    "30m": {"default": 1500, "max": 5000},
+    "15m": {"default": 1000, "max": 3000},
+    "5m":  {"default": 500,  "max": 2000},
+    "3m":  {"default": 500,  "max": 2000},
+    "1m":  {"default": 300,  "max": 2000},
+}
+_DEFAULT_INTERVAL_CONFIG = {"default": 300, "max": 5000}
+
+# ─── 历史 K线内存缓存 ────────────────────────────────────────────
+# 仅对批量请求（limit > 1000）启用，避免重复多批次 API 调用
+# key: "{symbol}:{interval}:{limit}" → (cached_at: float, df: DataFrame)
+_KLINE_HIST_CACHE: Dict[str, tuple] = {}
+HIST_CACHE_TTL = 300    # 大批量 K线缓存 5 分钟
+_MAX_CACHE_ENTRIES = 30  # 最大缓存条目数（防内存无限增长）
+
+
+def get_interval_limit_config(interval: str) -> Dict[str, int]:
+    """
+    返回指定周期的 K线获取数量配置，供前端动态提示使用。
+
+    :return: {default: 推荐默认根数, max: 支持上限, batch_size: 单批请求上限}
+    """
+    cfg = INTERVAL_LIMIT_CONFIG.get(interval, _DEFAULT_INTERVAL_CONFIG)
+    return {
+        "default":    cfg["default"],
+        "max":        cfg["max"],
+        "batch_size": BINANCE_KLINE_BATCH_SIZE,
+    }
 
 
 # ─── 内部工具 ────────────────────────────────────────────────────
@@ -42,6 +94,23 @@ def _get(url: str, params: dict = None, timeout: int = TIMEOUT) -> Any:
         raise ConnectionError(f"数据请求异常：{e}")
 
 
+def _parse_klines(data: list) -> pd.DataFrame:
+    """将 Binance K线 API 原始列表解析为标准 OHLCV DataFrame"""
+    if not data:
+        return pd.DataFrame(
+            columns=["datetime", "open", "high", "low", "close", "volume", "quote_volume"]
+        )
+    df = pd.DataFrame(data, columns=[
+        "timestamp", "open", "high", "low", "close", "volume",
+        "close_time", "quote_volume", "trades_count",
+        "taker_buy_vol", "taker_buy_quote_vol", "ignore",
+    ])
+    for col in ["open", "high", "low", "close", "volume", "quote_volume"]:
+        df[col] = df[col].astype(float)
+    df["datetime"] = pd.to_datetime(df["timestamp"], unit="ms")
+    return df[["datetime", "open", "high", "low", "close", "volume", "quote_volume"]]
+
+
 def _ema_trend(close: pd.Series) -> str:
     """EMA20 vs EMA50 趋势判断（多空共用逻辑）"""
     e20 = close.ewm(span=20, adjust=False).mean().iloc[-1]
@@ -49,7 +118,90 @@ def _ema_trend(close: pd.Series) -> str:
     return "bull 🐂" if e20 > e50 else "bear 🐻"
 
 
-# ─── 核心数据获取函数 ─────────────────────────────────────────────
+def _evict_cache_if_full():
+    """超出最大条目数时，驱逐最旧的缓存条目"""
+    if len(_KLINE_HIST_CACHE) >= _MAX_CACHE_ENTRIES:
+        oldest_key = min(_KLINE_HIST_CACHE, key=lambda k: _KLINE_HIST_CACHE[k][0])
+        del _KLINE_HIST_CACHE[oldest_key]
+
+
+# ─── 核心 K线获取函数 ──────────────────────────────────────────────
+
+def _fetch_klines_single(
+    symbol:   str,
+    interval: str,
+    limit:    int,
+    end_time: Optional[int] = None,
+) -> pd.DataFrame:
+    """
+    单次 Binance K线请求（最多 BINANCE_KLINE_BATCH_SIZE 根）
+
+    :param end_time: Unix 毫秒时间戳；传入则返回此时间之前的数据（用于分批翻页）
+    """
+    url    = f"{FUTURES_BASE}/fapi/v1/klines"
+    params = {
+        "symbol":   symbol.upper(),
+        "interval": interval,
+        "limit":    min(limit, BINANCE_KLINE_BATCH_SIZE),
+    }
+    if end_time is not None:
+        params["endTime"] = end_time
+    return _parse_klines(_get(url, params))
+
+
+def _fetch_klines_batch(symbol: str, interval: str, limit: int) -> pd.DataFrame:
+    """
+    分批次向 Binance 获取 K线（支持超过 1000 根）
+
+    翻页策略（向历史方向回溯）：
+      ① 第一批：不带 endTime，获取最新 1000 根（按时间升序）
+      ② 取第一批最早时间戳 - 1ms 作为下一批的 endTime
+      ③ 循环直到累计数量 ≥ limit，或 API 返回为空（已到数据源头）
+      ④ 拼接去重 → 升序排列 → 取尾部 limit 根
+
+    :param limit: 目标根数（允许超过 1000）
+    """
+    all_batches: list[pd.DataFrame] = []
+    end_time:    Optional[int]       = None
+    remaining    = limit
+
+    while remaining > 0:
+        fetch_n  = min(remaining, BINANCE_KLINE_BATCH_SIZE)
+        try:
+            batch = _fetch_klines_single(symbol, interval, fetch_n, end_time)
+        except Exception as exc:
+            if all_batches:
+                # 已有部分数据时，静默终止而不报错
+                break
+            raise exc
+
+        if batch.empty:
+            break
+
+        all_batches.append(batch)
+        remaining -= len(batch)
+
+        # 以本批最旧时间戳 -1ms 作为下一批翻页终止时间
+        end_time = int(batch["datetime"].iloc[0].timestamp() * 1000) - 1
+
+        # 若 API 返回数不足请求量，说明已到历史尽头
+        if len(batch) < fetch_n:
+            break
+
+    if not all_batches:
+        return pd.DataFrame(
+            columns=["datetime", "open", "high", "low", "close", "volume", "quote_volume"]
+        )
+
+    # 拼接 → 去重（datetime 为唯一键）→ 升序 → 取最新 limit 根
+    df = (
+        pd.concat(all_batches, ignore_index=True)
+        .drop_duplicates(subset=["datetime"])
+        .sort_values("datetime")
+        .reset_index(drop=True)
+    )
+    return df.tail(limit).reset_index(drop=True)
+
 
 def fetch_klines(
     symbol:   str,
@@ -61,28 +213,36 @@ def fetch_klines(
 
     :param symbol:   交易对，全大写，如 BTCUSDT / ETHUSDT
     :param interval: K线周期：1m/3m/5m/15m/30m/1h/2h/4h/6h/12h/1d
-    :param limit:    K线根数，最大 1500（建议 200~500 覆盖足够历史）
-    :return:         标准 OHLCV DataFrame，包含 datetime/open/high/low/close/volume/quote_volume
+    :param limit:    K线根数；≤1000 单次请求，>1000 自动分批；超过当前周期上限时自动截断
+    :return:         标准 OHLCV DataFrame，含 datetime/open/high/low/close/volume/quote_volume
     """
-    url  = f"{FUTURES_BASE}/fapi/v1/klines"
-    data = _get(url, {
-        "symbol":   symbol.upper(),
-        "interval": interval,
-        "limit":    limit,
-    })
+    # ── 自动截断到当前周期支持上限 ─────────────────────────────────
+    cfg   = INTERVAL_LIMIT_CONFIG.get(interval, _DEFAULT_INTERVAL_CONFIG)
+    limit = max(1, min(limit, cfg["max"]))
 
-    df = pd.DataFrame(data, columns=[
-        "timestamp", "open", "high", "low", "close", "volume",
-        "close_time", "quote_volume", "trades_count",
-        "taker_buy_vol", "taker_buy_quote_vol", "ignore",
-    ])
+    if limit <= BINANCE_KLINE_BATCH_SIZE:
+        # ── 小批量：单次请求，不使用历史缓存（由 server.py 层缓存全结果）
+        return _fetch_klines_single(symbol.upper(), interval, limit)
 
-    for col in ["open", "high", "low", "close", "volume", "quote_volume"]:
-        df[col] = df[col].astype(float)
+    # ── 大批量：先检查历史缓存 ──────────────────────────────────────
+    cache_key = f"{symbol.upper()}:{interval}:{limit}"
+    now = time.time()
+    if cache_key in _KLINE_HIST_CACHE:
+        cached_at, df_cached = _KLINE_HIST_CACHE[cache_key]
+        if now - cached_at < HIST_CACHE_TTL:
+            return df_cached.copy()
 
-    df["datetime"] = pd.to_datetime(df["timestamp"], unit="ms")
-    return df[["datetime", "open", "high", "low", "close", "volume", "quote_volume"]]
+    # ── 缓存未命中：分批拉取 ────────────────────────────────────────
+    df = _fetch_klines_batch(symbol.upper(), interval, limit)
 
+    # 写入缓存（先检查容量）
+    _evict_cache_if_full()
+    _KLINE_HIST_CACHE[cache_key] = (now, df.copy())
+
+    return df
+
+
+# ─── 其余行情数据函数（保持不变）────────────────────────────────────
 
 def fetch_ticker_24h(symbol: str) -> Dict:
     """
@@ -91,15 +251,14 @@ def fetch_ticker_24h(symbol: str) -> Dict:
     """
     url  = f"{FUTURES_BASE}/fapi/v1/ticker/24hr"
     data = _get(url, {"symbol": symbol.upper()})
-
     return {
         "price":            float(data["lastPrice"]),
         "high":             float(data["highPrice"]),
         "low":              float(data["lowPrice"]),
-        "volume":           float(data["volume"]),          # base asset 成交量
-        "quote_volume":     float(data["quoteVolume"]),     # USDT 成交额
+        "volume":           float(data["volume"]),
+        "quote_volume":     float(data["quoteVolume"]),
         "price_change_pct": float(data["priceChangePercent"]),
-        "count":            int(data["count"]),             # 成交笔数
+        "count":            int(data["count"]),
     }
 
 
@@ -200,6 +359,8 @@ def get_all_market_data(
     所有独立 HTTP 请求通过 ThreadPoolExecutor 并行执行，
     总耗时约等于单次最慢请求，而非各请求之和。
 
+    K线数据支持超大批量（>1000根自动分批），详见 fetch_klines()。
+
     :return: {
         klines:    OHLCV DataFrame
         ticker:    24h 行情统计
@@ -214,7 +375,6 @@ def get_all_market_data(
     is_btc = sym.startswith("BTC")
     result: Dict = {}
 
-    # 并发执行所有独立请求
     def _safe(fn, *args, **kwargs):
         try:
             return fn(*args, **kwargs)

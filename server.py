@@ -30,7 +30,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # ── 导入全部原有业务逻辑模块（零修改）────────────────────────────
-from data_fetcher          import get_all_market_data, fetch_ticker_24h, fetch_klines
+from data_fetcher          import (
+    get_all_market_data, fetch_ticker_24h, fetch_klines,
+    get_interval_limit_config, INTERVAL_LIMIT_CONFIG,
+)
 from indicators.indicators import calc_all_indicators
 from support_resistance    import calc_sr_levels
 from trading_plan          import calc_signal_score, generate_trading_plan, generate_grid_orders
@@ -360,6 +363,18 @@ async def api_symbols():
     return {"symbols": SYMBOLS}
 
 
+@app.get("/api/klines/config")
+async def api_klines_config(interval: str = "1h"):
+    """
+    获取指定周期的 K线数量配置：
+      default    — 推荐默认根数（可作为前端初始值）
+      max        — 该周期支持的最大根数（服务端会自动截断超出值）
+      batch_size — 单次 API 请求上限（1000）
+    前端可在周期切换时调用此接口，动态调整输入框的上限提示。
+    """
+    return get_interval_limit_config(interval)
+
+
 # ════════════════════════════════════════════════════════════════
 # 回测 API（新增，不影响任何现有路由）
 # ════════════════════════════════════════════════════════════════
@@ -388,9 +403,19 @@ class BacktestRequest(BaseModel):
 def _run_backtest_sync(req: BacktestRequest) -> Dict:
     """
     在线程池中同步执行回测，不阻塞事件循环。
-    步骤：① 拉取历史K线 → ② 计算全量指标 → ③ 运行回测引擎 → ④ 清洗结果
+    步骤：① 拉取历史K线（支持分批大批量）→ ② 计算全量指标 → ③ 运行回测引擎 → ④ 清洗结果
     """
-    raw_df = fetch_klines(req.symbol.upper(), req.interval, req.limit)
+    # 自动截断超出当前周期上限的 limit（fetch_klines 内部也会截断，此处仅做日志提示）
+    from data_fetcher import INTERVAL_LIMIT_CONFIG
+    cfg        = INTERVAL_LIMIT_CONFIG.get(req.interval, {"max": 5000})
+    actual_lim = min(req.limit, cfg["max"])
+    if actual_lim < req.limit:
+        import logging
+        logging.getLogger(__name__).warning(
+            f"[回测] 请求limit={req.limit}超过{req.interval}周期上限{cfg['max']}，已自动截断"
+        )
+
+    raw_df = fetch_klines(req.symbol.upper(), req.interval, actual_lim)
     df     = calc_all_indicators(raw_df.copy())
 
     result = run_backtest(

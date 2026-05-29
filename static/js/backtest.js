@@ -25,11 +25,16 @@ const Backtest = (() => {
 
   // ── 读取回测参数 ────────────────────────────────────
   function _params() {
+    // v3.3：回测 limit 优先读专属 bt-limit 输入框，避免与主图根数耦合
+    // bt-limit 默认 1000，支持直接输入最大 10000 根
+    const btLimitEl = document.getElementById('bt-limit');
+    const btLimit   = btLimitEl ? (parseInt(btLimitEl.value) || 1000) : 1000;
+
     return {
       // 复用主界面参数
       symbol:          document.getElementById('symbol-select').value,
       interval:        document.querySelector('.int-btn.active')?.dataset.interval || '1h',
-      limit:           parseInt(document.getElementById('limit-select').value)          || 300,
+      limit:           btLimit,
       initial_capital: parseFloat(document.getElementById('total-funds').value)         || 10000,
       leverage:        parseFloat(document.getElementById('leverage').value)            || 5,
       risk_pct:        parseFloat(document.getElementById('risk-pct').value) / 100      || 0.02,
