@@ -36,7 +36,7 @@ const App = (() => {
     '3m':  { default: 500,  max: 2000  },
     '1m':  { default: 300,  max: 2000  },
   };
-  const _DEFAULT_LIMIT_CFG = { default: 300, max: 5000 };
+  const _DEFAULT_LIMIT_CFG = { default: 300, max: 10000 };
 
   // ── v2.1 告警开关 & 防抖控制 ───────────────────────────
   // localStorage 持久化 key（刷新后保留用户设置）
@@ -62,10 +62,13 @@ const App = (() => {
     const lev      = parseFloat(document.getElementById('leverage').value) || 5;
     const riskPct  = parseFloat(document.getElementById('risk-pct').value) / 100 || 0.02;
     // v3.3：支持自定义 limit（选 "0" 时读取自定义输入框）
+    // v3.4：client-side 校验：最小 100，最大受当前周期上限约束
     const limitSel = document.getElementById('limit-select').value;
-    const limit = limitSel === '0'
+    const _lCfg   = _INTERVAL_LIMIT_CFG[interval] || _DEFAULT_LIMIT_CFG;
+    const _rawLim = limitSel === '0'
       ? (parseInt(document.getElementById('limit-custom-input')?.value) || 300)
       : (parseInt(limitSel) || 300);
+    const limit   = Math.max(100, Math.min(_rawLim, _lCfg.max));
     return { symbol, interval, total_funds: funds, leverage: lev, risk_pct: riskPct, limit };
   }
 
