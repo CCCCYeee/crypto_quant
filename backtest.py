@@ -111,12 +111,19 @@ def run_backtest(
 
     position: Dict = {}   # 空字典 = 无持仓
 
+    # ── 信号过滤状态（防频繁反向扫单）────────────────────────────────────
+    # 以下三个变量在每次成功开仓后更新，用于后续四条过滤规则的判断
+    last_signal_bar  = -999   # 上次成功开仓时的K线索引（时间间隔过滤）
+    last_entry_price = 0.0    # 上次开仓成交价格（反向价差过滤）
+    last_entry_dir   = ""     # 上次开仓方向："long"/"short"（反向过滤）
+
     def _log(msg: str):
         logger.debug(msg)
         log.append(msg)
 
     _log(f"[回测开始] 策略={strategy}  初始资金={initial_capital:.0f}U  杠杆={leverage}x  风险比={risk_pct*100:.1f}%")
     _log(f"[参数]   多头阈值={long_threshold}分  空头阈值={short_threshold}分  SL={atr_sl_mult}xATR  TP={atr_tp_mult}xATR")
+    _log(f"[过滤]   时间间隔≥3根K线  反向价差≥1×ATR14  同K线双信号屏蔽  持仓方向锁定")
     _log(f"[数据]   K线总量={n}根  预热期={warmup}根  有效回测范围={n - warmup}根")
 
     for i in range(n):
@@ -202,7 +209,17 @@ def run_backtest(
             continue
 
         # ── 无仓时检查开仓信号 ───────────────────────────────
+        # [过滤规则③] 持仓状态锁定：position 非空时整个 if 块不执行，
+        # 多仓持有中不触发空信号，空仓持有中不触发多信号（已由 not position 保证）
         if not position and i >= 1:
+
+            # ── [过滤规则②] 时间间隔过滤 ──────────────────────────────────
+            # 两次入场信号之间必须间隔 ≥ 3 根K线，防止SL被扫后立即反向扫单。
+            # 同一K线内平仓后 last_signal_bar=i-n(n≥1)，差值 < 3 时自动跳过。
+            if i - last_signal_bar < 3:
+                equity_curve.append({"time": ts, "value": round(equity, 2)})
+                continue
+
             mini_df = df.iloc[max(0, i - 1):i + 1]
             try:
                 sig = calc_signal_score(mini_df, ls_ratio=1.0)
@@ -214,6 +231,14 @@ def run_backtest(
             ls = sig["long_score"]
             ss = sig["short_score"]
 
+            # ── [过滤规则④] 同K线多空双向信号屏蔽 ───────────────────────
+            # 多空评分在同一K线内同时超过各自阈值 → 指标相互矛盾，市场方向不明确，
+            # 不入场任何方向，避免随机方向下的无效交易。
+            if ls >= long_threshold and ss >= short_threshold:
+                _log(f"[过滤④] #{i:3d} 多空双信号同时触发(多{ls}|空{ss})，本K线跳过")
+                equity_curve.append({"time": ts, "value": round(equity, 2)})
+                continue
+
             sl_dist = atr * atr_sl_mult
             tp_dist = atr * atr_tp_mult
 
@@ -222,6 +247,19 @@ def run_backtest(
                 direction = "long"
             elif ss >= short_threshold and ss > ls:
                 direction = "short"
+
+            # ── [过滤规则①] 反向信号价格距离过滤 ─────────────────────────
+            # 新信号方向与上次开仓方向相反时，当前价格与上次入场价的距离
+            # 必须 ≥ 1×ATR（ATR周期=14，由 calc_all_indicators 预计算）。
+            # 价差不足说明价格未有效移动，反向开仓手续费成本将超出预期盈利。
+            if direction and last_entry_dir and direction != last_entry_dir:
+                price_gap = abs(close - last_entry_price)
+                if price_gap < atr:
+                    _log(
+                        f"[过滤①] #{i:3d} 反向{direction}信号 "
+                        f"价差{price_gap:.2f} < 1×ATR({atr:.2f})，已过滤"
+                    )
+                    direction = None
 
             if direction:
                 risk_amt = equity * risk_pct
@@ -244,6 +282,11 @@ def run_backtest(
                     "entry_price": close,
                     "sl": sl, "tp": tp, "qty": qty,
                 }
+
+                # ── 更新信号跟踪状态（供下次过滤规则①②使用）───────────────
+                last_signal_bar  = i
+                last_entry_price = close
+                last_entry_dir   = direction
 
                 dname = "多头" if direction == "long" else "空头"
                 _log(
